@@ -1,0 +1,161 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const opt=(v,t,sel=false)=>'<option value="'+esc(v)+'" '+(sel?'selected':'')+'>'+esc(t)+'</option>';
+const catalog=GARRISON_DATA.operators.filter(o=>o.rosterEligible!==false), byId=new Map(catalog.map(o=>[o.id,o]));
+const bonds=Object.keys(GARRISON_ALLIANCES), items=GARRISON_EQUIPMENT.byName;
+const rows=Array(5).fill('........'), dirs=[[1,0],[0,1],[-1,0],[0,-1]],arrows=['→','↓','←','↑'];
+const face=o=>o.avatar?'<img alt="" draggable="false" src="'+esc(o.avatar)+'">':'<b>'+esc(o.name)+'</b>';
+const orb=n=>'<span class="orb"><img alt="" src="卫戍协议_盟约_'+esc(n)+'.png"></span>';
+let board=[],serial=0,selected=null,candidate=null,pending=null,drag=null,tier='',chosen=new Set(),command={};
+const onBoard=u=>board.includes(u);
+function make(id){return {key:++serial,id,x:0,y:0,d:0,elite:false,skill:modeInfo[id]?.normal?.skill??0,gear:Array(id==='special_ironhide'?4:2).fill('')}}
+function profile(u){return byId.get(u.id)}
+function named(u){return profile(u).name}
+function memberBonds(u){return [...new Set([...profile(u).alliances,...(u.gear.includes('变形同构体')?u.gear.map(g=>items.get(g)?.grantAlliance).filter(Boolean):[])])]}
+function effectiveElite(u){return u.elite||(command.used&&command.target===u.key&&['全场聚焦','至纯凝结'].includes($('strategy').value))}
+function trait(u){
+ const o=profile(u);
+ const text=(effectiveElite(u)?o.elite?.text:null)||o.ordinary.text;
+ if(o.name==='阿米娅'||o.name==='华法琳')return text+' 同一目标的普通与精锐特质各生效一份。';
+ return text;
+}
+function pools(){
+ const query=$('query').value.normalize('NFKC').trim().toLowerCase();
+ const pinyinQuery=query.replace(/[\s'’]+/g,'');
+ const matches=catalog.filter(operator=>{
+   if(tier&&String(operator.tier)!==tier)return false;
+   if(chosen.size&&!operator.alliances.some(bond=>chosen.has(bond)))return false;
+   return operator.name.toLowerCase().includes(query)||
+     Boolean(pinyinQuery&&operator.pinyin?.includes(pinyinQuery));
+ });
+ $('found').textContent=matches.length+' 名';
+ $('tiers').innerHTML=['',...GARRISON_DATA.tiers.map(String)].map(t=>'<button data-tier="'+t+'" aria-pressed="'+(tier===t)+'">'+(t==='special'?'特殊':t?t+' 阶':'全部等阶')+'</button>').join('');
+ $('filter').innerHTML=bonds.map(n=>'<button class="badge" aria-pressed="'+chosen.has(n)+'" data-bond="'+n+'">'+orb(n)+'<small>'+n+'</small></button>').join('');
+ $('toggle').textContent='盟约筛选'+(chosen.size?' · '+chosen.size:'')+($('filter').hidden?' ▾':' ▴');
+ $('pool').innerHTML=GARRISON_DATA.tiers.map(t=>{
+ const group=matches.filter(o=>o.tier===t);
+ return group.length?'<h3 class="tier">'+(t==='special'?'特殊':t+' 阶')+'</h3><div class="grid">'+group.map(o=>'<button draggable="true" class="pick" data-id="'+o.id+'" aria-pressed="'+(candidate?.id===o.id)+'" title="'+esc(o.name+' · '+o.alliances.join(' / ')+'\n普通：'+o.ordinary.text+'\n精锐：'+(o.elite?.text||o.ordinary.text))+'">'+face(o)+'<small>'+esc(o.name)+'</small></button>').join('')+'</div>':'';
+ }).join('')||'<div class="empty">没有匹配的干员。 <button data-clear>清空筛选</button></div>';
+}
+function legal(x,y){return rows[y]?.[x]==='.'}
+function range(u,d){
+ const info=combatData[u.id],phase=modeInfo[u.id]?.[effectiveElite(u)?'elite':'normal']?.phase??1;
+ return (info?.ranges[phase]||info?.ranges.at(-1)||[]).map(([x,y])=>{const [a,b]=dirs[d];return [u.x+x*a+y*b,u.y+x*b-y*a]});
+}
+function grid(){
+ const units=pending?.units||board;
+ const focus=pending?.unit||selected,dir=pending?pending.preview:focus?.d;
+ const squares=new Set(focus&&dir!=null?range(focus,dir).map(p=>p.join(',')):[]);
+ $('board').style.gridTemplateColumns='16px repeat('+rows[0].length+',minmax(0,1fr))';
+ let html='<span></span>'+Array.from(rows[0],(_,x)=>'<span class="axis">'+String.fromCharCode(65+x)+'</span>').join('');
+ rows.forEach((row,y)=>{html+='<span class="axis">'+(y+1)+'</span>';Array.from(row).forEach((t,x)=>{
+ const u=units.find(a=>a.x===x&&a.y===y),aim=pending&&u===focus;
+ html+='<button class="tile '+(t==='#'?'block ':'')+(squares.has(x+','+y)?'range ':'')+(u&&u===focus?'current ':'')+(aim?'aim':'')+'" data-x="'+x+'" data-y="'+y+'" '+(t==='#'?'disabled':'')+' draggable="'+Boolean(u&&!pending)+'" aria-label="'+String.fromCharCode(65+x)+(y+1)+' '+esc(u?named(u):t==='#'?'障碍':'空格')+'">'+(u?face(profile(u))+'<em>'+((aim?arrows[pending.preview]:arrows[u.d])||'✥')+'</em>':t==='H'?'高台':'')+'</button>';
+ })});$('board').innerHTML=html;
+ $('count').textContent=board.length+' / 8 人';
+ $('clearBoard').disabled=!board.length||Boolean(pending);
+}
+function config(){
+ const u=pending?.unit||selected;
+ $('hint').textContent=pending?'向外拖选朝向，松手确认':candidate?'请选择部署地块':'拖到空格部署，拖到场上干员换位';
+ const locks=['library','strategyPicker','command'];for(const id of locks)$(id).inert=!!pending;
+ if(!u){$('config').innerHTML='<small>从干员库拖头像到地图，或先选干员再点地块。</small>';return}
+ const head=face(profile(u))+'<strong>'+esc(named(u))+'</strong>';
+ const direction=dirs.map((_,i)=>'<button data-dir="'+i+'" aria-label="朝'+['右','下','左','上'][i]+'">'+arrows[i]+'</button>').join('');
+ if(pending){$('config').innerHTML='<div class="configline">'+head+direction+'<button data-cancel>取消</button></div>';return}
+ const skills=combatData[u.id]?.skills||[];
+ $('config').innerHTML='<div class="configline">'+head+'<label>技能 <select data-skill>'+skills.map((n,i)=>opt(i,n,i===u.skill)).join('')+'</select></label><label><input type="checkbox" data-elite '+(u.elite?'checked':'')+'>精锐</label>'+u.gear.map((g,i)=>'<label>装备 '+(i+1)+'<select data-gear="'+i+'" title="'+esc(items.get(g)?.effect||'选择装备')+'">'+opt('','无')+[...items.keys()].map(n=>opt(n,n,n===g)).join('')+'</select></label>').join('')+'<button data-rotate>调整朝向</button><button data-remove>撤下</button><p class="operator-trait"><b>卫戍特质</b> '+esc(trait(u))+'</p></div>';
+}
+function instantiate(src){return src.key?src:make(src.id)}
+function place(src,tile){
+ if(!src||pending||!tile)return;
+ const x=+tile.dataset.x,y=+tile.dataset.y;
+ if(!legal(x,y))return;
+ const occupant=board.find(u=>u.x===x&&u.y===y),existing=onBoard(src);
+ if((!existing&&(occupant||board.length>=8))){$('hint').textContent=board.length>=8&&!existing?'部署人数已满':'此地块无法部署';return}
+ const unit={...instantiate(src),x,y};
+ const units=board.filter(u=>u!==src).map(u=>u===occupant?{...u,x:src.x,y:src.y}:u).concat(unit);
+ pending={units,unit,preview:null,pointer:null};grid();config();$('board').querySelector('.aim')?.focus({preventScroll:true});
+}
+function finish(d){
+ if(!pending)return;
+ if(Number.isInteger(d)){pending.unit.d=d;board=pending.units;selected=pending.unit;candidate=null}
+ pending=null;drag=null;refresh();
+}
+function front(u,sign=1){const [dx,dy]=dirs[u.d];return board.find(v=>v.x===u.x+sign*dx&&v.y===u.y+sign*dy)}
+function clearFilters(){tier='';chosen.clear();$('query').value='';pools()}
+$('tiers').onclick=e=>{const b=e.target.closest('[data-tier]');if(b){tier=b.dataset.tier;pools()}};
+$('query').oninput=pools;$('clear').onclick=clearFilters;
+$('toggle').onclick=()=>{$('filter').hidden=!$('filter').hidden;$('toggle').setAttribute('aria-expanded',String(!$('filter').hidden));pools()};
+$('filter').onclick=e=>{const b=e.target.closest('[data-bond]');if(b){const n=b.dataset.bond;chosen.has(n)?chosen.delete(n):chosen.add(n);pools()}};
+$('pool').onclick=e=>{if(e.target.closest('[data-clear]'))return clearFilters();const b=e.target.closest('[data-id]');if(b){candidate={id:b.dataset.id};pools();config()}};
+const boardEl=$('board'),atTile=t=>board.find(u=>u.x===+t.dataset.x&&u.y===+t.dataset.y);
+boardEl.onclick=e=>{const t=e.target.closest('.tile');if(!t||pending||t.disabled)return;
+ if(candidate){place(candidate,t);return}const u=atTile(t);if(u){selected=u;grid();config()}else if(selected)place(selected,t)};
+document.addEventListener('dragstart',e=>{const t=e.target.closest('.pick,.tile');if(!t||pending)return;drag=t.dataset.id?{id:t.dataset.id}:atTile(t);if(drag){e.dataTransfer.setData('text/plain',drag.id);e.dataTransfer.effectAllowed='move'}});
+boardEl.ondragover=e=>{const t=e.target.closest('.tile');if(!drag||!t||!legal(+t.dataset.x,+t.dataset.y)||(!onBoard(drag)&&(atTile(t)||board.length>=8)))return;e.preventDefault();boardEl.querySelector('.over')?.classList.remove('over');t.classList.add('over')};
+boardEl.ondrop=e=>{e.preventDefault();place(drag,e.target.closest('.tile'));drag=null};
+document.addEventListener('dragend',()=>{drag=null;boardEl.querySelector('.over')?.classList.remove('over')});
+boardEl.onpointerdown=e=>{if(!pending||!e.target.closest('.aim')||e.button!==0||pending.pointer!==null)return;pending.pointer=e.pointerId;pending.start=[e.clientX,e.clientY];boardEl.setPointerCapture(e.pointerId);e.preventDefault()};
+function preview(e){if(!pending||pending.pointer!==e.pointerId)return;const x=e.clientX-pending.start[0],y=e.clientY-pending.start[1];const d=Math.hypot(x,y)<12?null:Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3);if(d!==pending.preview){pending.preview=d;grid()}}
+boardEl.onpointermove=preview;boardEl.onpointerup=e=>{if(!pending||pending.pointer!==e.pointerId)return;preview(e);pending.pointer=null;if(pending.preview!==null)finish(pending.preview)};
+boardEl.onpointercancel=e=>{if(pending?.pointer===e.pointerId)finish(null)};
+document.addEventListener('keydown',e=>{if(!pending)return;if(e.key==='Escape'){e.preventDefault();finish(null)}const i=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(i>=0){e.preventDefault();finish(i)}});
+$('config').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-dir'))finish(+b.dataset.dir);if(b.hasAttribute('data-cancel'))finish(null);
+ if(b.hasAttribute('data-remove')){board=board.filter(u=>u!==selected);selected=null;refresh()}
+ if(b.hasAttribute('data-rotate'))place(selected,boardEl.querySelector('.current'))};
+$('config').onchange=e=>{if(!selected||pending)return;const d=e.target.dataset;if('skill'in d)selected.skill=+e.target.value;if('elite'in d)selected.elite=e.target.checked;if('gear'in d)selected.gear[+d.gear]=e.target.value;refresh()};
+$('strategy').innerHTML=opt('','无策略')+GARRISON_STRATEGIES.map(s=>opt(s.name,s.characterName+' · '+s.name)).join('');
+const strategiesByName=new Map(GARRISON_STRATEGIES.map(s=>[s.name,s]));
+function strategyPortrait(s){
+ return s?'<img alt="" src="'+esc(s.avatar)+'">':'<span class="strategy-empty" aria-hidden="true">—</span>';
+}
+function showStrategyOptions(){
+ const selectedName=$('strategy').value;
+ const query=$('strategyQuery').value.trim().toLowerCase();
+ const matches=GARRISON_STRATEGIES.filter(s=>(s.characterName+' '+s.name).toLowerCase().includes(query));
+ const card=s=>'<button type="button" data-strategy="'+esc(s?.name||'')+'" aria-pressed="'+(selectedName===(s?.name||''))+'" title="'+esc(s?.name||'无策略')+'">'+strategyPortrait(s)+'<small>'+esc(s?.characterName||'无策略')+'</small></button>';
+ $('strategyOptions').innerHTML=(query?'':card(null))+matches.map(card).join('')||'<p class="empty">没有匹配的策略</p>';
+}
+$('strategyQuery').oninput=showStrategyOptions;
+$('strategyOptions').onclick=e=>{
+ const option=e.target.closest('[data-strategy]');
+ if(!option)return;
+ const name=option.dataset.strategy;
+ if(name!==$('strategy').value){
+   $('strategy').value=name;
+   $('strategy').dispatchEvent(new Event('change'));
+ }
+ $('strategyPicker').open=false;
+ $('strategySelected').focus({preventScroll:true});
+};
+$('strategy').onchange=()=>{command={used:false,round:1,target:null,tile:''};refresh()};
+function strategyUI(){
+ const s=strategiesByName.get($('strategy').value);
+ $('strategySelected').innerHTML=strategyPortrait(s)+'<span><b>'+esc(s?.characterName||'选择策略')+'</b>'+(s?'<small>'+esc(s.name)+' · 初始生命值 '+s.initialLife+'</small>':'')+'</span>';
+ showStrategyOptions();
+ if(!s){$('command').innerHTML='';return}
+ if(s.name==='重点监护'){
+ const tiers=[...new Set(board.map(u=>profile(u).tier))];
+ $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls"><label>调度中心等级<select id="center">'+[1,2,3,4,5,6].map(i=>opt(i,i,i===(command.center||1))).join('')+'</select></label>'+tiers.map(t=>'<label>'+t+'阶目标<select data-random="'+t+'">'+opt('','选择目标')+board.filter(u=>profile(u).tier===t).map(u=>opt(u.key,named(u),command.random?.[t]===u.key)).join('')+'</select></label>').join('')+'</div>';return
+ }
+ const active=s.active,tile=s.targetType==='MAP_TILE',unit=s.targetType==='COMMON_CHESS';
+ $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+(active?'<label><input id="used" type="checkbox" '+(command.used?'checked':'')+'>本回合已使用</label>':'')+(['条文修正','正直教官'].includes(s.name)?'<label>回合 <input id="roundNo" type="number" min="1" value="'+(command.round||1)+'"></label><label><input id="cool" type="checkbox" '+(command.cool?'checked':'')+'>冷却中</label>':'')+(active&&command.used&&(tile||unit)?'<select aria-label="指令目标" id="target">'+opt('','选择目标')+(tile?Array.from(boardEl.querySelectorAll('.tile:not(:disabled)'),t=>{const n=String.fromCharCode(65+(+t.dataset.x))+(+t.dataset.y+1);return opt(n,n,command.tile===n)}):board.map(u=>opt(u.key,named(u),command.target===u.key))).join('')+'</select>':'')+'</div>';
+}
+$('command').onchange=e=>{const t=e.target;if(t.id==='center')command.center=+t.value;if(t.dataset.random){command.random??={};command.random[t.dataset.random]=+t.value}if(t.id==='used')command.used=t.checked;if(t.id==='cool')command.cool=t.checked;if(t.id==='roundNo')command.round=Math.max(1,+t.value);if(t.id==='target'){command.target=+t.value;command.tile=t.value}refresh()};
+function refresh(){grid();config();pools();strategyUI();results()}
+$('clearBoard').onclick=()=>{
+ if(!board.length||pending||!window.confirm('清空场上 '+board.length+' 名干员？'))return;
+ board=[];
+ selected=null;
+ candidate=null;
+ drag=null;
+ if(command.target){
+   command.target=null;
+   command.used=false;
+ }
+ delete command.random;
+ refresh();
+};
+$('phase').onchange=()=>results();
