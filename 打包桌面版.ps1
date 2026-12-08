@@ -1,6 +1,8 @@
 param(
     [ValidatePattern('^[^/\\:]+\.exe$')]
-    [string]$OutputName = '卫戍协议战斗叠层计算器.exe'
+    [string]$OutputName = '卫戍协议战斗叠层计算器.exe',
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$AppVersion = '1.0.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,7 +57,15 @@ try {
     foreach ($name in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll') {
         $args += '/reference:' + (Join-Path $build $name)
     }
-    & $compiler @args (Join-Path $source '桌面程序.cs')
+    $versionSource = Join-Path $build 'AssemblyInfo.cs'
+    [IO.File]::WriteAllText($versionSource, @"
+using System.Reflection;
+[assembly: AssemblyTitle("卫戍协议战斗叠层计算器")]
+[assembly: AssemblyProduct("卫戍协议战斗叠层计算器")]
+[assembly: AssemblyFileVersion("$AppVersion.0")]
+[assembly: AssemblyInformationalVersion("$AppVersion")]
+"@)
+    & $compiler @args $versionSource (Join-Path $source '桌面程序.cs')
     if ($LASTEXITCODE -ne 0) { throw '桌面程序编译失败。' }
     Copy-Item -LiteralPath $exe -Destination $output -Force
     Write-Output $output

@@ -4,7 +4,7 @@
 
 ## 下载使用
 
-在本仓库的 **Releases** 页面下载 `卫戍协议战斗叠层计算器.exe`，双击打开。程序适用于 64 位 Windows，使用 Microsoft Edge WebView2 运行时，计算和本地资源可离线使用。
+在 [Releases 最新版页面](https://github.com/skaidd/garrison-calculator/releases/latest) 下载带版本号的 Windows EXE，双击打开。程序适用于 64 位 Windows，使用 Microsoft Edge WebView2 运行时，计算和本地资源可离线使用。
 
 ## 构建桌面版
 
