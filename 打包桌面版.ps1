@@ -46,7 +46,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $build 'app.html'), $html)
     $exe = Join-Path $build 'calculator.exe'
     $manifest = Join-Path $source '桌面程序.manifest'
-    $icon = Join-Path $source '远见桌面图标.ico'
+    $icon = Join-Path $source '应用图标.ico'
     $args = @('/nologo', '/codepage:65001', '/optimize+', '/target:winexe', '/platform:x64',
         "/win32manifest:$manifest", "/win32icon:$icon", "/out:$exe", "/resource:$icon,app.ico")
     foreach ($name in @($resources.Keys) + @('app.html')) {
