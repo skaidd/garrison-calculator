@@ -32,31 +32,6 @@
 | [`源码/战场数据.js`](源码/战场数据.js) | 干员攻击范围、技能名称、被动标记和模式配置，用于站位展示及结算 | 计算器页脚列有 [ArknightsGameData][game-data] 作为地图和干员数据参考；本文件未标注各字段的原始路径、提交或生成记录。 |
 | [`源码/特质规则.js`](源码/特质规则.js)、[`源码/叠层结算.js`](源码/叠层结算.js) | 特质触发、盟约 ID 对照、叠层计算和结果展示 | `特质规则.js` 明示源数据为 [sganggs/Stronghold-Protocol][protocol] 的版本表；该项目是非官方实现，不是游戏服务器源码。结算以本仓库当前实现为准。 |
 
-## 3. 可选的本地识别组件
-
-[识别构建脚本](构建识别组件.ps1)按构建说明从 v1.3.15 依赖目录复制必要的库、数据与声明，输出至同级 `recognizer/`。以下是构建会使用的资源，**不是单独下载的 v1.0.3 EXE 内置的素材**。导入截图、PC 窗口抓帧或 MuMu ADB 得到的玩家画面是运行输入，不列为本项目发行素材。
-
-| 构建后路径 | 内容与用途 | 来源与分发说明 |
-| --- | --- | --- |
-| `recognizer/ASPAssistant.Core.dll` | 截图处理、棋盘与界面识别核心；由本项目的识别程序调用 | 来自 [LBEILC/StrongholdAssistant v1.3.15][upstream]（`254a030`）。不运行上游助手的 UI 或本地 API。代码归属与许可见[识别组件来源声明](识别组件/NOTICE-独立识别.md)及下方许可文件。 |
-| `recognizer/data/operators.json`、`equipment.json`、`covenant_ids.json` | 识别使用的干员、装备与盟约字典，与界面 JS 数据分开 | 由构建脚本从 v1.3.15 依赖目录复制；上游追溯至 PRTS、SPDatabase 及活动数据，详见[上游素材说明][upstream-assets]。 |
-| `recognizer/data/garrison_maps.json`、`garrison_board_refs.json` | 可部署地形、棋盘投影和地图色彩参照 | 沿用 v1.3.15 的识别数据；上游说明列出卫戍协议关卡文件、上游项目和游戏截图等来源。 |
-| `recognizer/data/field/`、`covenant_bar_digits.json` | 干员等阶角标和盟约顶栏数字字形。界面皮肤适配用来读盘，不是把三套游戏皮肤作为计算器主题发行 | v1.3.15 随附模板，涉及游戏图像、资源提取与录屏裁片，详见[上游素材说明][upstream-assets]。 |
-| `recognizer/data/prototypes.json`、`summons.json` | 默认替代外观与召唤物目录 | v1.3.15 随附数据；上游由国服活动表与角色表整理。 |
-| `recognizer/data/sprite-templates.bin.gz`、`summon-templates.bin.gz` | 干员、替代外观和召唤物的小人匹配模板 | 原始图像为《明日方舟》的 Spine 美术，上游从 [PRTS Spine 资源][prts-spine]取材，离线渲染小人后生成随 v1.3.15 提供的模板包。游戏图像、渲染结果与模板包的分发范围按各自权利核对。详见[上游素材说明][upstream-assets]。 |
-| `recognizer/data/sprite-model.onnx`、`sprite-model-classes.json` | 棋盘小人识别模型及类别映射 | v1.3.15 发布的成品模型由识别项目训练。起点为 [TorchVision MobileNetV3-Small 的 IMAGENET1K_V1 权重][torchvision-weights]，训练图包含《明日方舟》的渲染小人和游戏录屏裁片，出处见[上游素材说明][upstream-assets]。成品模型及训练素材的再分发条款仍待确认。 |
-| `recognizer/data/model/ocr/`、`maa_resource/` | OCR 模型、字典及 MaaFramework 所需的资源目录 | OCR 模型的上游链路为 [bingyunhe/asp-assistant-arknights][asp-upstream]、[PaddleOCR][paddle]；以随附版本与实际文件的授权声明为准。 |
-| `recognizer/*.dll`、`recognizer/runtimes/win-x64/native/*.dll` | 识别所需的托管库及原生运行库，包括 MaaFramework、OpenCvSharp、ONNX Runtime 等 | [项目引用文件](识别组件/GarrisonRecognizer.csproj)和构建脚本记录具体依赖。各第三方库遵循各自条款；不要把组件总许可当成全部库的统一许可。 |
-
-项目另有一个可选的浏览器截图模板入口：[`生成单文件.ps1`](生成单文件.ps1)仅在显式传入 `-ImageImportData` 时才嵌入模板 JSON。模板文件不在本次核对的公开源码中，公开 v1.0.3 EXE 中也未发现该数据注入标记。若以后启用此构建选项，应单独记录样本来源、对应模板和分发状态。
-
-## 4. 桌面运行时、许可文件与发布检查
-
-- 桌面壳使用 [Microsoft.Web.WebView2 1.0.4370.26][webview-package]。构建脚本校验 SDK 包哈希，从中提取 Core、WinForms 和 Windows x64 Loader，并将该包的 `LICENSE.txt`、`NOTICE.txt` 嵌入 EXE；Windows 上的 [WebView2 Runtime][webview-runtime] 由系统安装，不是游戏素材。
-- 识别组件源码的上游声明保留在 [`识别组件/LICENSE`](识别组件/LICENSE)、[`LICENSE.upstream`](识别组件/LICENSE.upstream)、[`NOTICE`](识别组件/NOTICE) 和[识别组件来源说明](识别组件/NOTICE-独立识别.md)。构建时还复制上游随附的 `ASSETS.md`。这些文件不是游戏美术、模型权重或本仓库全部内容的统一授权。
-- **发布前分别核对程序代码、第三方运行库、识别模型、模板和游戏素材。** 未确认可随包分发的资源不要仅因已公开可下载就加入完整包。建议每次新增或替换资源时记录：本仓库路径、原始 URL 或提交、处理方式、是否进入发行包，以及授权依据或待核对项。
-- 出处有误或有权利问题，可通过[本项目 Issues][issues]指出具体文件；不必上传游戏账号信息或含个人资料的截图。
-
 [game-announcement]: https://ak.hypergryph.com/news/6239
 [prts-mode]: https://prts.wiki/w/卫戍协议·规程
 [prts-equipment]: https://prts.wiki/w/卫戍协议·规程/PRTS盟约记录/装备数据库
@@ -64,12 +39,3 @@
 [wakingseasons]: https://wakingseasons.github.io/garrison-tool/
 [game-data]: https://github.com/Kengxxiao/ArknightsGameData
 [protocol]: https://github.com/sganggs/Stronghold-Protocol
-[upstream]: https://github.com/LBEILC/StrongholdAssistant/tree/v1.3.15
-[upstream-assets]: https://github.com/LBEILC/StrongholdAssistant/blob/v1.3.15/ASSETS.md
-[prts-spine]: https://torappu.prts.wiki/
-[torchvision-weights]: https://docs.pytorch.org/vision/stable/models/generated/torchvision.models.mobilenet_v3_small.html
-[asp-upstream]: https://github.com/bingyunhe/asp-assistant-arknights
-[paddle]: https://github.com/PaddlePaddle/PaddleOCR
-[webview-package]: https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26
-[webview-runtime]: https://developer.microsoft.com/microsoft-edge/webview2/
-[issues]: https://github.com/skaidd/garrison-calculator/issues
