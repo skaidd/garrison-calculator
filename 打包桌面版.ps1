@@ -2,7 +2,8 @@ param(
     [ValidatePattern('^[^/\\:]+\.exe$')]
     [string]$OutputName = '卫戍协议战斗叠层计算器.exe',
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$AppVersion = '1.0.2'
+    [string]$AppVersion = '1.0.3',
+    [string]$ImageImportData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -44,7 +45,7 @@ try {
         $stream.Dispose()
     }
 
-    $html = & (Join-Path $project '生成单文件.ps1')
+    $html = & (Join-Path $project '生成单文件.ps1') -ImageImportData $ImageImportData
     [IO.File]::WriteAllText((Join-Path $build 'app.html'), $html)
     $exe = Join-Path $build 'calculator.exe'
     $manifest = Join-Path $source '桌面程序.manifest'
@@ -65,7 +66,7 @@ using System.Reflection;
 [assembly: AssemblyFileVersion("$AppVersion.0")]
 [assembly: AssemblyInformationalVersion("$AppVersion")]
 "@)
-    & $compiler @args $versionSource (Join-Path $source '桌面程序.cs')
+    & $compiler @args /reference:System.Web.Extensions.dll $versionSource (Join-Path $source '桌面程序.cs') (Join-Path $source '游戏截屏.cs') (Join-Path $source '独立识别桥.cs')
     if ($LASTEXITCODE -ne 0) { throw '桌面程序编译失败。' }
     Copy-Item -LiteralPath $exe -Destination $output -Force
     Write-Output $output

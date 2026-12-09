@@ -18,3 +18,29 @@
 #strategyOptions button[aria-pressed=true]{background:#e8f3ff;border-color:#4583bd}
 #strategyOptions small{display:block;font-size:11px}
 #strategyOptions .empty{grid-column:1/-1}
+
+#stateOnly{font-size:12px;margin-top:3px}
+#imageImport{width:min(1170px,calc(100vw - 32px));max-height:calc(100dvh - 32px);border:1px solid #c7d8e8;border-radius:12px;color:#203957;background:#f7fbff;padding:18px}
+#imageImport::backdrop{background:#19324e8c}
+#imageImport .shot-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:14px;align-items:start}
+#imageImportCanvas{display:block;width:100%;height:auto;border-radius:6px;background:#e2eaf3;cursor:crosshair}
+#imageImportGrid:not([hidden]){display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-bottom:10px}
+#imageImportGrid button{display:grid;align-content:start;min-width:0;min-height:40px;padding:3px;font-size:11px}
+#imageImport button[aria-pressed=true]{background:#d9ecff;border-color:#2e79bc}
+#imageImport .shot-candidates{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+#imageImport .shot-candidates button{display:flex;align-items:center;gap:5px}
+#imageImport .shot-candidates img{width:30px;height:30px;object-fit:cover}
+#imageImport [hidden]{display:none}
+@media(max-width:800px){#imageImport .shot-layout{grid-template-columns:1fr}}
+.tile [data-choose-direction]{padding:4px 5px;cursor:pointer;font-style:normal}
+.tile [data-choose-direction]:hover{background:#2878bf}
+
+.gear-picker{position:relative;margin:0;font-size:12px}
+.gear-picker summary{display:flex;align-items:center;gap:5px;list-style:none;cursor:pointer;border:1px solid #cbd9e5;background:white;border-radius:5px;padding:5px 7px}
+.gear-picker summary::-webkit-details-marker{display:none}
+.gear-picker summary:after{content:"▾";margin-left:2px;color:#507ba2}
+.gear-picker[open] summary{border-color:#4583bd}
+.gear-choices{position:absolute;inset:calc(100% + 4px) auto auto 0;z-index:5;width:180px;max-height:240px;overflow:auto;background:#fff;border:1px solid #bad2e8;border-radius:6px;box-shadow:0 5px 15px #26486826;padding:4px}
+.gear-choices button{display:flex;align-items:center;gap:7px;width:100%;border-color:transparent;text-align:left}
+.configline .gear-picker img{width:25px;height:25px;flex:none}
+@media(max-width:480px){.gear-choices{position:static;margin-top:4px}}

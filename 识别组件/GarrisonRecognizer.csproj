@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable>
+    <AssemblyName>GarrisonRecognizer</AssemblyName><ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="ASPAssistant.Core"><HintPath>$(YayaApp)/ASPAssistant.Core.dll</HintPath></Reference>
+    <Reference Include="OpenCvSharp"><HintPath>$(YayaApp)/OpenCvSharp.dll</HintPath></Reference>
+    <Reference Include="CommunityToolkit.Mvvm"><HintPath>$(YayaApp)/CommunityToolkit.Mvvm.dll</HintPath></Reference>
+    <Reference Include="MaaFramework.Binding"><HintPath>$(YayaApp)/MaaFramework.Binding.dll</HintPath></Reference>
+    <Reference Include="MaaFramework.Binding.Native"><HintPath>$(YayaApp)/MaaFramework.Binding.Native.dll</HintPath></Reference>
+    <Reference Include="Microsoft.ML.OnnxRuntime"><HintPath>$(YayaApp)/Microsoft.ML.OnnxRuntime.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

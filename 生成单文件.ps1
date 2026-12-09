@@ -1,3 +1,5 @@
+param([string]$ImageImportData)
+
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '源码'
 
@@ -27,6 +29,17 @@ $html = [regex]::Replace($html, '<script src="([^"]+)"></script>', {
         }
         $code = 'const embeddedIcons=' + (ConvertTo-Json -InputObject $icons -Compress) + ";`n" + $code
         $code = $code.Replace("src=""卫戍协议_盟约_'+esc(n)+'.png""", "src=""'+embeddedIcons[n]+'""")
+    }
+    if ($name -eq '规划器.js') {
+        $equipmentIcons = @{}
+        foreach ($icon in Get-ChildItem -LiteralPath (Join-Path $project 'assets/equipment') -Filter '*.webp') {
+            $equipmentIcons[$icon.BaseName] = Get-ImageDataUri ('assets/equipment/' + $icon.Name)
+        }
+        $code = 'globalThis.embeddedEquipmentIcons=' + (ConvertTo-Json -InputObject $equipmentIcons -Compress) + ";`n" + $code
+    }
+    if ($name -eq '截图识别.js' -and $ImageImportData) {
+        $pack = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $ImageImportData).Path)
+        $code = 'globalThis.GARRISON_SCREENSHOT_DATA=' + $pack.Replace('<', '\u003c') + ";`n" + $code
     }
     return '<script>' + $code + '</script>'
 })

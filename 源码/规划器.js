@@ -4,6 +4,8 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const opt=(v,t,sel=false)=>'<option value="'+esc(v)+'" '+(sel?'selected':'')+'>'+esc(t)+'</option>';
 const catalog=GARRISON_DATA.operators.filter(o=>o.rosterEligible!==false), byId=new Map(catalog.map(o=>[o.id,o]));
 const bonds=Object.keys(GARRISON_ALLIANCES), items=GARRISON_EQUIPMENT.byName;
+const {maxBoardUnits}=CaptureFieldAdapter;
+const equipChoices=['',...[...items.values()].filter(item=>![item.effect,item.upgraded].some(effect=>/装备时[^，。；]*销毁/.test(effect))).map(item=>item.name)];
 const rows=Array(5).fill('........'), dirs=[[1,0],[0,1],[-1,0],[0,-1]],arrows=['→','↓','←','↑'];
 const face=o=>o.avatar?'<img alt="" draggable="false" src="'+esc(o.avatar)+'">':'<b>'+esc(o.name)+'</b>';
 const orb=n=>'<span class="orb"><img alt="" src="卫戍协议_盟约_'+esc(n)+'.png"></span>';
@@ -51,11 +53,39 @@ function grid(){
  let html='<span></span>'+Array.from(rows[0],(_,x)=>'<span class="axis">'+String.fromCharCode(65+x)+'</span>').join('');
  rows.forEach((row,y)=>{html+='<span class="axis">'+(y+1)+'</span>';Array.from(row).forEach((t,x)=>{
  const u=units.find(a=>a.x===x&&a.y===y),aim=pending&&u===focus;
- html+='<button class="tile '+(t==='#'?'block ':'')+(squares.has(x+','+y)?'range ':'')+(u&&u===focus?'current ':'')+(aim?'aim':'')+'" data-x="'+x+'" data-y="'+y+'" '+(t==='#'?'disabled':'')+' draggable="'+Boolean(u&&!pending)+'" aria-label="'+String.fromCharCode(65+x)+(y+1)+' '+esc(u?named(u):t==='#'?'障碍':'空格')+'">'+(u?face(profile(u))+'<em>'+((aim?arrows[pending.preview]:arrows[u.d])||'✥')+'</em>':t==='H'?'高台':'')+'</button>';
+ const needsDirection=u&&u.d===null&&!aim;
+ const direction=aim?arrows[pending.preview]:arrows[u?.d];
+ const label=u?named(u)+(needsDirection?' · 选择朝向':''):t==='#'?'障碍':'空格';
+ html+='<button class="tile '+(t==='#'?'block ':'')+(squares.has(x+','+y)?'range ':'')+(u&&u===focus?'current ':'')+(aim?'aim ':'')+'" data-x="'+x+'" data-y="'+y+'" '+(t==='#'?'disabled':'')+' draggable="'+Boolean(u&&!pending)+'" aria-label="'+String.fromCharCode(65+x)+(y+1)+' '+esc(label)+'">'+(u?face(profile(u))+'<em'+(needsDirection?' data-choose-direction title="选择朝向"':'')+'>'+(direction||'✥')+'</em>':(t==='H'?'高台':''))+'</button>';
  })});$('board').innerHTML=html;
- $('count').textContent=board.length+' / 8 人';
+ $('count').textContent=board.length+' / '+maxBoardUnits+' 人';
+ $('boardMapLabel').hidden=!importedMapName;
+ $('boardMapLabel').textContent=importedMapName;
  $('clearBoard').disabled=!board.length||Boolean(pending);
 }
+function gearIcon(name){
+ if(!name)return '';
+ const src=globalThis.embeddedEquipmentIcons?.[name]??'assets/equipment/'+encodeURIComponent(name)+'.webp';
+ return '<img alt="" src="'+esc(src)+'">';
+}
+function gearPicker(name,slot){
+ return '<details class="gear-picker" data-gear-slot="'+slot+'"><summary aria-label="装备 '+(slot+1)+'：'+esc(name||'无')+'"><span>装备 '+(slot+1)+'</span>'+gearIcon(name)+'<b>'+esc(name||'无')+'</b></summary><div class="gear-choices"></div></details>';
+}
+$('config').addEventListener('toggle',e=>{
+ const picker=e.target;
+ if(!picker.matches('.gear-picker[open]'))return;
+ const list=picker.querySelector('.gear-choices');
+ if(list.childElementCount)return;
+ const equipped=selected.gear[+picker.dataset.gearSlot];
+ list.innerHTML=equipChoices.map(name=>'<button type="button" data-gear-choice="'+esc(name)+'" aria-pressed="'+(name===equipped)+'" title="'+esc(items.get(name)?.effect||'卸下装备')+'">'+gearIcon(name)+'<span>'+esc(name||'无')+'</span></button>').join('');
+},true);
+document.addEventListener('click',e=>{
+ for(const picker of $('config').querySelectorAll('.gear-picker[open]'))if(!picker.contains(e.target))picker.open=false;
+});
+$('config').addEventListener('keydown',e=>{
+ const picker=e.target.closest('.gear-picker[open]');
+ if(picker&&e.key==='Escape'){e.preventDefault();picker.open=false;picker.querySelector('summary').focus()}
+});
 function config(){
  const u=pending?.unit||selected;
  $('hint').textContent=pending?'向外拖选朝向，松手确认':candidate?'请选择部署地块':'拖到空格部署，拖到场上干员换位';
@@ -65,7 +95,7 @@ function config(){
  const direction=dirs.map((_,i)=>'<button data-dir="'+i+'" aria-label="朝'+['右','下','左','上'][i]+'">'+arrows[i]+'</button>').join('');
  if(pending){$('config').innerHTML='<div class="configline">'+head+direction+'<button data-cancel>取消</button></div>';return}
  const skills=combatData[u.id]?.skills||[];
- $('config').innerHTML='<div class="configline">'+head+'<label>技能 <select data-skill>'+skills.map((n,i)=>opt(i,n,i===u.skill)).join('')+'</select></label><label><input type="checkbox" data-elite '+(u.elite?'checked':'')+'>精锐</label>'+u.gear.map((g,i)=>'<label>装备 '+(i+1)+'<select data-gear="'+i+'" title="'+esc(items.get(g)?.effect||'选择装备')+'">'+opt('','无')+[...items.keys()].map(n=>opt(n,n,n===g)).join('')+'</select></label>').join('')+'<button data-rotate>调整朝向</button><button data-remove>撤下</button><p class="operator-trait"><b>卫戍特质</b> '+esc(trait(u))+'</p></div>';
+ $('config').innerHTML='<div class="configline">'+head+'<label>技能 <select data-skill>'+skills.map((n,i)=>opt(i,n,i===u.skill)).join('')+'</select></label><label><input type="checkbox" data-elite '+(u.elite?'checked':'')+'>精锐</label>'+u.gear.map(gearPicker).join('')+'<button data-rotate>调整朝向</button><button data-remove>撤下</button><p class="operator-trait"><b>卫戍特质</b> '+esc(trait(u))+'</p></div>';
 }
 function instantiate(src){return src.key?src:make(src.id)}
 function place(src,tile){
@@ -73,7 +103,7 @@ function place(src,tile){
  const x=+tile.dataset.x,y=+tile.dataset.y;
  if(!legal(x,y))return;
  const occupant=board.find(u=>u.x===x&&u.y===y),existing=onBoard(src);
- if((!existing&&(occupant||board.length>=8))){$('hint').textContent=board.length>=8&&!existing?'部署人数已满':'此地块无法部署';return}
+ if((!existing&&(occupant||board.length>=maxBoardUnits))){$('hint').textContent=board.length>=maxBoardUnits&&!existing?'部署人数已满':'此地块无法部署';return}
  const unit={...instantiate(src),x,y};
  const units=board.filter(u=>u!==src).map(u=>u===occupant?{...u,x:src.x,y:src.y}:u).concat(unit);
  pending={units,unit,preview:null,pointer:null};grid();config();$('board').querySelector('.aim')?.focus({preventScroll:true});
@@ -83,7 +113,7 @@ function finish(d){
  if(Number.isInteger(d)){pending.unit.d=d;board=pending.units;selected=pending.unit;candidate=null}
  pending=null;drag=null;refresh();
 }
-function front(u,sign=1){const [dx,dy]=dirs[u.d];return board.find(v=>v.x===u.x+sign*dx&&v.y===u.y+sign*dy)}
+function front(u,sign=1){const offset=dirs[u.d];if(!offset)return;const [dx,dy]=offset;return board.find(v=>v.x===u.x+sign*dx&&v.y===u.y+sign*dy)}
 function clearFilters(){tier='';chosen.clear();$('query').value='';pools()}
 $('tiers').onclick=e=>{const b=e.target.closest('[data-tier]');if(b){tier=b.dataset.tier;pools()}};
 $('query').oninput=pools;$('clear').onclick=clearFilters;
@@ -92,9 +122,12 @@ $('filter').onclick=e=>{const b=e.target.closest('[data-bond]');if(b){const n=b.
 $('pool').onclick=e=>{if(e.target.closest('[data-clear]'))return clearFilters();const b=e.target.closest('[data-id]');if(b){candidate={id:b.dataset.id};pools();config()}};
 const boardEl=$('board'),atTile=t=>board.find(u=>u.x===+t.dataset.x&&u.y===+t.dataset.y);
 boardEl.onclick=e=>{const t=e.target.closest('.tile');if(!t||pending||t.disabled)return;
- if(candidate){place(candidate,t);return}const u=atTile(t);if(u){selected=u;grid();config()}else if(selected)place(selected,t)};
+ const u=atTile(t);
+ if(u?.d===null&&(e.target.closest('[data-choose-direction]')||e.detail===0)){place(u,t);return}
+ if(candidate){place(candidate,t);return}
+ if(u){selected=u;grid();config()}else if(selected)place(selected,t)};
 document.addEventListener('dragstart',e=>{const t=e.target.closest('.pick,.tile');if(!t||pending)return;drag=t.dataset.id?{id:t.dataset.id}:atTile(t);if(drag){e.dataTransfer.setData('text/plain',drag.id);e.dataTransfer.effectAllowed='move'}});
-boardEl.ondragover=e=>{const t=e.target.closest('.tile');if(!drag||!t||!legal(+t.dataset.x,+t.dataset.y)||(!onBoard(drag)&&(atTile(t)||board.length>=8)))return;e.preventDefault();boardEl.querySelector('.over')?.classList.remove('over');t.classList.add('over')};
+boardEl.ondragover=e=>{const t=e.target.closest('.tile');if(!drag||!t||!legal(+t.dataset.x,+t.dataset.y)||(!onBoard(drag)&&(atTile(t)||board.length>=maxBoardUnits)))return;e.preventDefault();boardEl.querySelector('.over')?.classList.remove('over');t.classList.add('over')};
 boardEl.ondrop=e=>{e.preventDefault();place(drag,e.target.closest('.tile'));drag=null};
 document.addEventListener('dragend',()=>{drag=null;boardEl.querySelector('.over')?.classList.remove('over')});
 boardEl.onpointerdown=e=>{if(!pending||!e.target.closest('.aim')||e.button!==0||pending.pointer!==null)return;pending.pointer=e.pointerId;pending.start=[e.clientX,e.clientY];boardEl.setPointerCapture(e.pointerId);e.preventDefault()};
@@ -102,10 +135,18 @@ function preview(e){if(!pending||pending.pointer!==e.pointerId)return;const x=e.
 boardEl.onpointermove=preview;boardEl.onpointerup=e=>{if(!pending||pending.pointer!==e.pointerId)return;preview(e);pending.pointer=null;if(pending.preview!==null)finish(pending.preview)};
 boardEl.onpointercancel=e=>{if(pending?.pointer===e.pointerId)finish(null)};
 document.addEventListener('keydown',e=>{if(!pending)return;if(e.key==='Escape'){e.preventDefault();finish(null)}const i=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(i>=0){e.preventDefault();finish(i)}});
-$('config').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-dir'))finish(+b.dataset.dir);if(b.hasAttribute('data-cancel'))finish(null);
+$('config').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-gear-choice')){
+  const slot=b.closest('[data-gear-slot]').dataset.gearSlot;
+  selected.gear[+slot]=b.dataset.gearChoice;
+  refresh();
+  $('config').querySelector('[data-gear-slot="'+slot+'"] summary').focus({preventScroll:true});
+  return;
+ }
+ if(b.hasAttribute('data-dir'))finish(+b.dataset.dir);if(b.hasAttribute('data-cancel'))finish(null);
  if(b.hasAttribute('data-remove')){board=board.filter(u=>u!==selected);selected=null;refresh()}
  if(b.hasAttribute('data-rotate'))place(selected,boardEl.querySelector('.current'))};
-$('config').onchange=e=>{if(!selected||pending)return;const d=e.target.dataset;if('skill'in d)selected.skill=+e.target.value;if('elite'in d)selected.elite=e.target.checked;if('gear'in d)selected.gear[+d.gear]=e.target.value;refresh()};
+$('config').onchange=e=>{if(!selected||pending)return;const d=e.target.dataset;if('skill'in d)selected.skill=+e.target.value;if('elite'in d)selected.elite=e.target.checked;refresh()};
 $('strategy').innerHTML=opt('','无策略')+GARRISON_STRATEGIES.map(s=>opt(s.name,s.characterName+' · '+s.name)).join('');
 const strategiesByName=new Map(GARRISON_STRATEGIES.map(s=>[s.name,s]));
 function strategyPortrait(s){
@@ -138,16 +179,18 @@ function strategyUI(){
  if(!s){$('command').innerHTML='';return}
  if(s.name==='重点监护'){
  const tiers=[...new Set(board.map(u=>profile(u).tier))];
- $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls"><label>调度中心等级<select id="center">'+[1,2,3,4,5,6].map(i=>opt(i,i,i===(command.center||1))).join('')+'</select></label>'+tiers.map(t=>'<label>'+t+'阶目标<select data-random="'+t+'">'+opt('','选择目标')+board.filter(u=>profile(u).tier===t).map(u=>opt(u.key,named(u),command.random?.[t]===u.key)).join('')+'</select></label>').join('')+'</div>';return
+ $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+tiers.map(t=>'<label>'+t+'阶目标<select data-random="'+t+'">'+opt('','选择目标')+board.filter(u=>profile(u).tier===t).map(u=>opt(u.key,named(u),command.random?.[t]===u.key)).join('')+'</select></label>').join('')+'</div>';return
  }
  const active=s.active,tile=s.targetType==='MAP_TILE',unit=s.targetType==='COMMON_CHESS';
  $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+(active?'<label><input id="used" type="checkbox" '+(command.used?'checked':'')+'>本回合已使用</label>':'')+(['条文修正','正直教官'].includes(s.name)?'<label>回合 <input id="roundNo" type="number" min="1" value="'+(command.round||1)+'"></label><label><input id="cool" type="checkbox" '+(command.cool?'checked':'')+'>冷却中</label>':'')+(active&&command.used&&(tile||unit)?'<select aria-label="指令目标" id="target">'+opt('','选择目标')+(tile?Array.from(boardEl.querySelectorAll('.tile:not(:disabled)'),t=>{const n=String.fromCharCode(65+(+t.dataset.x))+(+t.dataset.y+1);return opt(n,n,command.tile===n)}):board.map(u=>opt(u.key,named(u),command.target===u.key))).join('')+'</select>':'')+'</div>';
 }
-$('command').onchange=e=>{const t=e.target;if(t.id==='center')command.center=+t.value;if(t.dataset.random){command.random??={};command.random[t.dataset.random]=+t.value}if(t.id==='used')command.used=t.checked;if(t.id==='cool')command.cool=t.checked;if(t.id==='roundNo')command.round=Math.max(1,+t.value);if(t.id==='target'){command.target=+t.value;command.tile=t.value}refresh()};
+$('command').onchange=e=>{const t=e.target;if(t.dataset.random){command.random??={};command.random[t.dataset.random]=+t.value}if(t.id==='used')command.used=t.checked;if(t.id==='cool')command.cool=t.checked;if(t.id==='roundNo')command.round=Math.max(1,+t.value);if(t.id==='target'){command.target=+t.value;command.tile=t.value}refresh()};
 function refresh(){grid();config();pools();strategyUI();results()}
 $('clearBoard').onclick=()=>{
  if(!board.length||pending||!window.confirm('清空场上 '+board.length+' 名干员？'))return;
  board=[];
+ importedAlliances.clear();
+ importedMapName='';
  selected=null;
  candidate=null;
  drag=null;

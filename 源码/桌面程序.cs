@@ -200,6 +200,11 @@ internal static class Program
                     var environment = await CoreWebView2Environment.CreateAsync(null, profile);
                     await surface.EnsureCoreWebView2Async(environment);
                     var core = surface.CoreWebView2;
+                    if (GarrisonCaptureBridge.Available)
+                    {
+                        GarrisonCaptureBridge.Attach(form, core, address, !verify);
+                        await core.AddScriptToExecuteOnDocumentCreatedAsync("window.garrisonStandaloneCapture = true;");
+                    }
                     core.SetVirtualHostNameToFolderMapping(host, web, CoreWebView2HostResourceAccessKind.DenyCors);
                     core.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e)
                     {
@@ -211,6 +216,28 @@ internal static class Program
                     {
                         e.Handled = true;
                         if (e.IsUserInitiated) OpenLink(e.Uri);
+                    };
+                    bool captureInProgress = false;
+                    core.WebMessageReceived += async delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+                    {
+                        if (e.Source != address || captureInProgress) return;
+                        string command;
+                        try { command = e.TryGetWebMessageAsString(); }
+                        catch (ArgumentException) { return; }
+                        if (command != "capture-game-window") return;
+
+                        captureInProgress = true;
+                        string result;
+                        try
+                        {
+                            result = "game-capture-ok:" + await GameCapture.Capture();
+                        }
+                        catch (InvalidOperationException error) { result = "game-capture-error:" + error.Message; }
+                        catch (Exception) { result = "game-capture-error:Windows 未能截取游戏画面，请重试。"; }
+                        finally { captureInProgress = false; }
+                        if (form.IsDisposed) return;
+                        form.Activate();
+                        core.PostWebMessageAsString(result);
                     };
                     if (verify)
                     {
@@ -239,6 +266,12 @@ internal static class Program
                                             search('华法琳')[0]?.name !== '华法琳' ||
                                             search('ff0').length !== 0 ||
                                             search('').length !== catalog.length) return false;
+                                        if ($('allBonds').checked || $('phase').value !== 'round' ||
+                                            $('gainCenter').value !== '1' ||
+                                            Object.keys(globalThis.embeddedEquipmentIcons).length !== 70) return false;
+                                        $('phase').value = 'battle';
+                                        $('allBonds').checked = true;
+                                        $('allBonds').dispatchEvent(new Event('change'));
                                         for (const [id,x,y,d] of [['char_332_archet',3,2,0],['char_171_bldsk',2,2,0],['char_1037_amiya3',3,1,1]]) {
                                             place({id}, document.querySelector('.tile[data-x=""'+x+'""][data-y=""'+y+'""]'));
                                             finish(d);
