@@ -32,6 +32,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Length == 5 && args[0] == "--apply-update") return AppUpdate.Apply(args);
         bool verify = args.Length == 1 && args[0] == "--verify";
         try
         {
@@ -217,6 +218,7 @@ internal static class Program
                         e.Handled = true;
                         if (e.IsUserInitiated) OpenLink(e.Uri);
                     };
+                    if (!verify) AppUpdate.Attach(form, core, address);
                     bool captureInProgress = false;
                     core.WebMessageReceived += async delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
                     {

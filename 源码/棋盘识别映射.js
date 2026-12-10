@@ -43,7 +43,11 @@ const CaptureFieldAdapter=(()=>{
    const equip=Array.isArray(u.equipment)?u.equipment:[];
    const gear=equip.map(x=>x.name).filter(n=>equipmentNames.has(n));
    if(equip.length!==gear.length)warnings.push('部分装备在计算器名录中没有匹配，请核对。');
-   src.push({x,y,id:trusted?actual:null,original:u.operator??null,choices,elite:typeof u.elite==='boolean'?u.elite:null,dir:null,gear});
+   let facing=null;
+   if(u.zone==='board'&&trusted&&actual&&u.facingSample&&typeof FacingRecognition!=='undefined'){
+    try{facing=FacingRecognition.fromSample(u.operator,u.tier,u.facingSample)}catch{}
+   }
+   src.push({x,y,id:trusted?actual:null,original:u.operator??null,choices,elite:typeof u.elite==='boolean'?u.elite:null,dir:null,gear,facing});
   }
   if(units.length>maxBoardUnits)throw new Error('识别结果超过 '+maxBoardUnits+' 名场上干员，请核对是否读到正确的休整棋盘。');
   const state=bundle?.state;

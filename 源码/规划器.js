@@ -54,9 +54,10 @@ function grid(){
  rows.forEach((row,y)=>{html+='<span class="axis">'+(y+1)+'</span>';Array.from(row).forEach((t,x)=>{
  const u=units.find(a=>a.x===x&&a.y===y),aim=pending&&u===focus;
  const needsDirection=u&&u.d===null&&!aim;
+ const directionHint=u?.facing==='left-or-down'?'选择朝左或朝下':'选择朝向';
  const direction=aim?arrows[pending.preview]:arrows[u?.d];
- const label=u?named(u)+(needsDirection?' · 选择朝向':''):t==='#'?'障碍':'空格';
- html+='<button class="tile '+(t==='#'?'block ':'')+(squares.has(x+','+y)?'range ':'')+(u&&u===focus?'current ':'')+(aim?'aim ':'')+'" data-x="'+x+'" data-y="'+y+'" '+(t==='#'?'disabled':'')+' draggable="'+Boolean(u&&!pending)+'" aria-label="'+String.fromCharCode(65+x)+(y+1)+' '+esc(label)+'">'+(u?face(profile(u))+'<em'+(needsDirection?' data-choose-direction title="选择朝向"':'')+'>'+(direction||'✥')+'</em>':(t==='H'?'高台':''))+'</button>';
+ const label=u?named(u)+(needsDirection?' · '+directionHint:''):t==='#'?'障碍':'空格';
+ html+='<button class="tile '+(t==='#'?'block ':'')+(squares.has(x+','+y)?'range ':'')+(u&&u===focus?'current ':'')+(aim?'aim ':'')+'" data-x="'+x+'" data-y="'+y+'" '+(t==='#'?'disabled':'')+' draggable="'+Boolean(u&&!pending)+'" aria-label="'+String.fromCharCode(65+x)+(y+1)+' '+esc(label)+'">'+(u?face(profile(u))+'<em'+(needsDirection?' data-choose-direction title="'+directionHint+'"':'')+'>'+(direction||(u.facing==='left-or-down'?'←↓':'✥'))+'</em>':(t==='H'?'高台':''))+'</button>';
  })});$('board').innerHTML=html;
  $('count').textContent=board.length+' / '+maxBoardUnits+' 人';
  $('boardMapLabel').hidden=!importedMapName;
@@ -88,11 +89,11 @@ $('config').addEventListener('keydown',e=>{
 });
 function config(){
  const u=pending?.unit||selected;
- $('hint').textContent=pending?'向外拖选朝向，松手确认':candidate?'请选择部署地块':'拖到空格部署，拖到场上干员换位';
+ $('hint').textContent=pending?'向外拖选朝向，松手确认':candidate?'请选择部署地块':board.some(unit=>unit.d===null)?'点头像右下角选择待确认的朝向':'拖到空格部署，拖到场上干员换位';
  const locks=['library','strategyPicker','command'];for(const id of locks)$(id).inert=!!pending;
  if(!u){$('config').innerHTML='<small>从干员库拖头像到地图，或先选干员再点地块。</small>';return}
  const head=face(profile(u))+'<strong>'+esc(named(u))+'</strong>';
- const direction=dirs.map((_,i)=>'<button data-dir="'+i+'" aria-label="朝'+['右','下','左','上'][i]+'">'+arrows[i]+'</button>').join('');
+ const direction=(u.facing==='left-or-down'?[2,1]:[0,1,2,3]).map(i=>'<button data-dir="'+i+'" aria-label="朝'+['右','下','左','上'][i]+'">'+arrows[i]+'</button>').join('');
  if(pending){$('config').innerHTML='<div class="configline">'+head+direction+'<button data-cancel>取消</button></div>';return}
  const skills=combatData[u.id]?.skills||[];
  $('config').innerHTML='<div class="configline">'+head+'<label>技能 <select data-skill>'+skills.map((n,i)=>opt(i,n,i===u.skill)).join('')+'</select></label><label><input type="checkbox" data-elite '+(u.elite?'checked':'')+'>精锐</label>'+u.gear.map(gearPicker).join('')+'<button data-rotate>调整朝向</button><button data-remove>撤下</button><p class="operator-trait"><b>卫戍特质</b> '+esc(trait(u))+'</p></div>';
@@ -105,12 +106,14 @@ function place(src,tile){
  const occupant=board.find(u=>u.x===x&&u.y===y),existing=onBoard(src);
  if((!existing&&(occupant||board.length>=maxBoardUnits))){$('hint').textContent=board.length>=maxBoardUnits&&!existing?'部署人数已满':'此地块无法部署';return}
  const unit={...instantiate(src),x,y};
+ if(x!==src.x||y!==src.y)unit.facing=null;
  const units=board.filter(u=>u!==src).map(u=>u===occupant?{...u,x:src.x,y:src.y}:u).concat(unit);
  pending={units,unit,preview:null,pointer:null};grid();config();$('board').querySelector('.aim')?.focus({preventScroll:true});
 }
 function finish(d){
  if(!pending)return;
- if(Number.isInteger(d)){pending.unit.d=d;board=pending.units;selected=pending.unit;candidate=null}
+ if(d!==null&&!validAim(d))return;
+ if(Number.isInteger(d)){pending.unit.d=d;pending.unit.facing=null;board=pending.units;selected=pending.unit;candidate=null}
  pending=null;drag=null;refresh();
 }
 function front(u,sign=1){const offset=dirs[u.d];if(!offset)return;const [dx,dy]=offset;return board.find(v=>v.x===u.x+sign*dx&&v.y===u.y+sign*dy)}
@@ -131,7 +134,8 @@ boardEl.ondragover=e=>{const t=e.target.closest('.tile');if(!drag||!t||!legal(+t
 boardEl.ondrop=e=>{e.preventDefault();place(drag,e.target.closest('.tile'));drag=null};
 document.addEventListener('dragend',()=>{drag=null;boardEl.querySelector('.over')?.classList.remove('over')});
 boardEl.onpointerdown=e=>{if(!pending||!e.target.closest('.aim')||e.button!==0||pending.pointer!==null)return;pending.pointer=e.pointerId;pending.start=[e.clientX,e.clientY];boardEl.setPointerCapture(e.pointerId);e.preventDefault()};
-function preview(e){if(!pending||pending.pointer!==e.pointerId)return;const x=e.clientX-pending.start[0],y=e.clientY-pending.start[1];const d=Math.hypot(x,y)<12?null:Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3);if(d!==pending.preview){pending.preview=d;grid()}}
+function validAim(d){return dirs[d]&&(pending.unit.facing!=='left-or-down'||d===2||d===1)}
+function preview(e){if(!pending||pending.pointer!==e.pointerId)return;const x=e.clientX-pending.start[0],y=e.clientY-pending.start[1];const aim=Math.abs(x)>Math.abs(y)?(x>0?0:2):(y>0?1:3);const d=Math.hypot(x,y)<12||!validAim(aim)?null:aim;if(d!==pending.preview){pending.preview=d;grid()}}
 boardEl.onpointermove=preview;boardEl.onpointerup=e=>{if(!pending||pending.pointer!==e.pointerId)return;preview(e);pending.pointer=null;if(pending.preview!==null)finish(pending.preview)};
 boardEl.onpointercancel=e=>{if(pending?.pointer===e.pointerId)finish(null)};
 document.addEventListener('keydown',e=>{if(!pending)return;if(e.key==='Escape'){e.preventDefault();finish(null)}const i=['ArrowRight','ArrowDown','ArrowLeft','ArrowUp'].indexOf(e.key);if(i>=0){e.preventDefault();finish(i)}});

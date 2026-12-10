@@ -44,3 +44,11 @@
 .gear-choices button{display:flex;align-items:center;gap:7px;width:100%;border-color:transparent;text-align:left}
 .configline .gear-picker img{width:25px;height:25px;flex:none}
 @media(max-width:480px){.gear-choices{position:static;margin-top:4px}}
+header .header-actions{margin-left:auto;flex-shrink:0;align-self:flex-start}
+#imageImport.settings-only{width:min(560px,calc(100vw - 32px))}
+#imageImport section{margin-top:16px}
+#imageImport section h3{margin:0 0 9px}
+#updateSettings p{margin:8px 0}
+#updateSettings .controls{flex-wrap:wrap}
+#updateProxy{width:min(240px,60vw)}
+#recognitionSettings:not(:first-child){margin-top:18px}

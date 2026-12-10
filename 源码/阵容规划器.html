@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>卫戍协议 · 阵容规划器</title><link rel="stylesheet" href="规划器.css">
-<main><header><div><small>卫戍协议　/　规程 · 序列Ⅰ · 12 月 2 日更新</small><h1>战斗叠层计算器</h1></div></header>
+<main><header><div><small>卫戍协议　/　规程 · 序列Ⅰ · 12 月 2 日更新</small><h1>战斗叠层计算器</h1></div><nav class="header-actions" aria-label="应用操作"><button id="openSettings" type="button" hidden>设置</button></nav></header>
 <div class="layout"><section><article><div class="title"><h2>地图操作台</h2><div><b id="count"></b><button id="openImageImport" type="button">导入截图</button><button id="clearBoard" type="button" disabled>清空场上干员</button></div></div><small id="boardMapLabel" hidden></small><p id="boardCaptureStatus" class="muted" role="status" hidden></p><div id="board"></div><div class="legend"><i></i>基础攻击范围 <span id="hint" role="status"></span></div><div id="config"></div></article>
 <article><div class="title"><h2>盟约总叠层</h2><select id="phase" aria-label="统计阶段"><option value="battle">仅战斗中</option><option value="round" selected>全回合（含休整）</option></select></div><div class="controls"><label><input id="allBonds" type="checkbox">沙盘假设：可叠层盟约全开</label><label for="gainCenter">当前调度中心等级</label><select id="gainCenter"><option value="1">1 级</option><option value="2">2 级</option><option value="3">3 级</option><option value="4">4 级</option><option value="5">5 级</option><option value="6">6 级</option></select></div><div id="summary" aria-live="polite"></div><p id="stateOnly" class="muted"></p>
 <div id="roundInputs" class="controls" aria-label="回合条件"></div><div id="results"></div><p id="notes"></p></article></section>
@@ -7,10 +7,19 @@
 <article id="library"><div class="title"><h2>干员库</h2><small id="found"></small></div><div class="search"><input id="query" placeholder="搜索干员名称 / 拼音" aria-label="搜索干员名称或拼音"><button id="toggle" aria-expanded="false">盟约筛选 ▾</button><button id="clear">清空筛选</button></div><div id="tiers"></div><div id="filter" hidden></div><div id="pool"></div></article>
 <article><div class="title"><h2>本回合策略</h2></div><select id="strategy" hidden></select><details id="strategyPicker"><summary id="strategySelected"></summary><input id="strategyQuery" type="search" aria-label="搜索策略" placeholder="搜索人物或策略"><div id="strategyOptions"></div></details><div id="command"></div></article></aside></div>
 <footer>规程资料　<a href="https://wakingseasons.github.io/garrison-tool/">盟约与阵容研究</a>　·　<a href="https://prts.wiki/w/卫戍协议·规程">PRTS</a>　·　<a href="https://github.com/Kengxxiao/ArknightsGameData">地图与干员数据</a>　·　<a href="https://github.com/sganggs/Stronghold-Protocol">规程版本数据</a>　·　<a href="https://ak.hypergryph.com/news/6239">12 月 2 日更新公告</a></footer></main>
-<dialog id="imageImport" aria-labelledby="imageImportTitle">
-  <div class="title"><h2 id="imageImportTitle">导入休整截图</h2><button type="button" id="imageImportClose">关闭</button></div>
+<dialog id="imageImport" aria-labelledby="settingsTitle">
+  <div class="title"><h2 id="settingsTitle">导入休整截图</h2><button type="button" id="imageImportClose">关闭</button></div>
+  <section id="updateSettings" hidden aria-label="检查更新"><h3>检查更新</h3>
+    <p id="appVersion"></p>
+    <div class="controls"><label>更新代理 <input id="updateProxy" type="url" placeholder="留空使用系统代理" maxlength="300"></label><button id="checkUpdate" type="button">检查更新</button></div>
+    <p class="muted">可填写 HTTP 代理，例如 http://127.0.0.1:7890。发现新版后会自动下载并重启更新。</p>
+    <p id="updateStatus" role="status"></p>
+  </section>
+  <section id="recognitionSettings" aria-labelledby="imageImportTitle">
+    <h3 id="imageImportTitle">识别选项</h3>
+    <div class="controls" id="standaloneCaptureOptions" hidden><label>游戏来源 <select id="standaloneCaptureSource"><option value="auto">自动</option><option value="pc">PC 客户端</option><option value="mumu">MuMu</option></select></label><button type="button" id="standaloneCaptureImage">用完整截图识别</button></div>
   <div class="controls"><label id="imageImportFileLabel">选择截图 <input type="file" id="imageImportFile" accept="image/png,image/jpeg,image/webp,image/bmp"></label><button type="button" id="imageImportRetry" hidden>重新识别</button><button type="button" id="imageImportCalibrate" disabled>手动标定棋盘</button></div>
-  <div class="controls" id="standaloneCaptureOptions" hidden><label>游戏来源 <select id="standaloneCaptureSource"><option value="auto">自动</option><option value="pc">PC 客户端</option><option value="mumu">MuMu</option></select></label><button type="button" id="standaloneCaptureImage">用完整截图识别</button></div>
+
   <p id="imageImportStatus" role="status">可在此窗口粘贴游戏截图。</p>
   <p id="standaloneTheme" hidden></p>
   <p id="imageImportMap" aria-live="polite"></p>
@@ -26,5 +35,7 @@
     </div><div id="imageImportPactsList"></div>
   </details>
   <div class="controls"><button type="button" id="imageImportPlace" disabled>先摆到棋盘</button><button type="button" id="imageImportApply" disabled>应用阵容并结算</button></div>
+  </section>
 </dialog>
-<script src="data.js"></script><script src="alliances.js"></script><script src="equipment-data.js"></script><script src="strategy-data.js"></script><script src="战场数据.js"></script><script src="棋盘识别映射.js"></script><script src="规划器.js"></script><script src="特质规则.js"></script><script src="叠层结算.js"></script><script src="截图识别.js"></script></html>
+<script src="data.js"></script><script src="alliances.js"></script><script src="equipment-data.js"></script><script src="strategy-data.js"></script><script src="战场数据.js"></script><script src="小人朝向模板.js"></script><script src="朝向识别.js"></script><script src="棋盘识别映射.js"></script><script src="规划器.js"></script><script src="特质规则.js"></script><script src="叠层结算.js"></script>
+<script src="截图识别.js"></script><script src="设置.js"></script></html>

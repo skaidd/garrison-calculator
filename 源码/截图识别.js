@@ -151,21 +151,32 @@ function rankSprites(image, pack, badge, foot, tileWidth, map) {
     }
   }
   // A client crop can anchor an identity when Spine poses and in-game poses differ.
+  const calibrated = new Map();
   for (const stamp of pack.fieldAppearances) {
     if (stamp.rank !== badge.rank) continue;
     const scale = tileWidth / 93;
-    for (const dx of [-4, -2, 0, 2, 4]) {
-      for (const dy of [-4, -2, 0, 2, 4]) {
+    for (let dx = -4; dx <= 4; dx++) {
+      for (let dy = -4; dy <= 4; dy++) {
         const rect = stamp.offset.map((value, i) => value * scale
           + (i % 2 ? badge.y + dy : badge.x + dx));
         const error = patchError(image, stamp, rect);
+        if (stamp.facing) {
+          if (!calibrated.has(stamp.id)) calibrated.set(stamp.id, new Map());
+          const scores = calibrated.get(stamp.id);
+          scores.set(stamp.facing, Math.min(error, scores.get(stamp.facing) ?? Infinity));
+        }
         if (error < 24 && error < (byOperator.get(stamp.id)?.error ?? Infinity)) {
           byOperator.set(stamp.id, { id: stamp.id, name: stamp.name, error });
         }
       }
     }
   }
-  return [...byOperator.values()].sort((a, b) => a.error - b.error).slice(0, 3);
+  return [...byOperator.values()].sort((a, b) => a.error - b.error).slice(0, 3)
+    .map(match => {
+      const [best, other] = [...calibrated.get(match.id) ?? []].sort((a, b) => a[1] - b[1]);
+      const facing = best && best[1] < 26 && (other?.[1] ?? Infinity) - best[1] >= 6 ? best[0] : null;
+      return { ...match, facing };
+    });
 }
 
 function inspectScreenshotCells(image, pack, project, map = null) {
@@ -190,8 +201,11 @@ function inspectScreenshotCells(image, pack, project, map = null) {
     const matches = rankSprites(image, pack, hit.badge, hit.foot, hit.width, map);
     const [first, second] = matches;
     const certain = first && first.error < 45 && (second?.error ?? Infinity) - first.error >= 5;
+    const id = certain && byId.has(first.id) ? first.id : '';
+    const facing = id ? first.facing ?? FacingRecognition.detect(byId.get(id).name, hit.badge.rank, image,
+      hit.badge.x + hit.width * 0.45, hit.foot[1] + 0.12 * hit.width, hit.width, map?.spriteAspect ?? 1) : null;
     cells.push({ x: hit.x, y: hit.y, rank: hit.badge.rank, matches,
-      id: certain && byId.has(first.id) ? first.id : '', elite: null, direction: null });
+      id, elite: null, direction: FacingRecognition.toDirection(facing), facing });
   }
   return cells;
 }
@@ -332,8 +346,9 @@ function screenshotUnitControls(cell) {
   const matches = cell.matches.map(match => byId.has(match.id)
     ? '<button type="button" data-shot-operator="' + esc(match.id) + '">' + face(byId.get(match.id)) + esc(match.name) + '</button>'
     : '<span>' + esc(match.name) + '（补位身份待接入）</span>');
-  const direction = screenshotDirections.map((label, i) => '<button type="button" data-shot-direction="' + i
-    + '" aria-pressed="' + (cell.direction === i) + '">朝' + label + '</button>').join('');
+  const options = cell.facing === 'left-or-down' ? [2, 1] : [0, 1, 2, 3];
+  const direction = options.map(i => '<button type="button" data-shot-direction="' + i
+    + '" aria-pressed="' + (cell.direction === i) + '">朝' + screenshotDirections[i] + '</button>').join('');
   return '<strong>' + esc(name) + '</strong><div class="shot-candidates">' + matches.join('') + '</div>'
     + '<div class="controls"><label>干员 <select data-shot-manual>' + opt('', '选择干员', !cell.id) + catalog.map(o => opt(o.id, o.name, o.id === cell.id)).join('') + '</select></label>'
     + '<label>精锐 <select data-shot-elite>' + opt('', '待确认', cell.elite === null) + opt('normal', '普通', cell.elite === false)
@@ -426,7 +441,11 @@ function placeRecognizedScreenshot(automatic = false) {
   if (!automatic && board.length && !confirm('将截图阵容替换到地图上？')) return false;
   applyScreenshotLineup(recognized, $('imageImportBench').value.trim());
   const omitted = cells.length - recognized.length;
-  showBoardCaptureStatus(omitted ? '有 ' + omitted + ' 格未能确认干员身份。' : '');
+  const directed = recognized.filter(unit => unit.direction !== null).length;
+  showBoardCaptureStatus([
+    automatic ? '本次识别已自动调整 ' + directed + ' / ' + recognized.length + ' 名干员的朝向。' : '',
+    omitted ? '有 ' + omitted + ' 格未能确认干员身份。' : '',
+  ].filter(Boolean).join(' '));
   return true;
 }
 
@@ -476,7 +495,8 @@ gameWindow?.addEventListener('message', async event => {
       });
       if (!snapshot.units.length) throw new Error('未确认场上干员，当前棋盘已保留。');
       const cells = new Map(snapshot.units.map(unit => [unit.x + ',' + unit.y, {
-        ...unit, direction: null, matches: unit.choices.map(id => ({ id, name: byId.get(id).name })),
+        ...unit, direction: FacingRecognition.toDirection(unit.facing),
+        matches: unit.choices.map(id => ({ id, name: byId.get(id).name })),
       }]));
       const readings = Object.entries(snapshot.covenants).map(([name, value]) => ({
         name, layers: value.layers, state: value.level > 0 ? 'on' : 'off', tier: value.level,
@@ -520,17 +540,12 @@ $('openImageImport').onclick = () => {
   if (gameWindow) requestGameRecognition(undefined, true);
   else imageImportDialog.showModal();
 };
-if (gameWindow) $('openImageImport').title = '点击识别，右键打开识别选项';
-$('openImageImport').oncontextmenu = event => {
-  if (!gameWindow) return;
-  event.preventDefault();
-  if (pending || capturePending) return;
-  printScreenshotDraft();
-  imageImportDialog.showModal();
-};
+if (gameWindow) $('openImageImport').title = '点击识别，游戏来源可在右上角设置中调整';
 $('openImageImport').hidden = !screenshotPack && !standaloneCapture;
 $('openImageImport').textContent = gameWindow ? '识别' : '导入截图';
 $('standaloneCaptureOptions').hidden = !standaloneCapture;
+$('imageImportFileLabel').hidden = !screenshotPack;
+$('imageImportCalibrate').hidden = !screenshotPack;
 try {
   const source = localStorage.getItem('garrisonCaptureSource');
   if (['auto', 'pc', 'mumu'].includes(source)) $('standaloneCaptureSource').value = source;
@@ -538,15 +553,13 @@ try {
 $('standaloneCaptureSource').onchange = () => {
   try { localStorage.setItem('garrisonCaptureSource', $('standaloneCaptureSource').value); } catch {}
 };
-$('standaloneCaptureImage').onclick = () => requestGameRecognition('image');
+$('standaloneCaptureImage').onclick = () => {
+  if (pending || capturePending) return;
+  printScreenshotDraft();
+  requestGameRecognition('image');
+};
 $('imageImportRetry').hidden = !gameWindow;
 $('imageImportRetry').onclick = () => requestGameRecognition();
-if (gameWindow) $('imageImportTitle').textContent = '识别游戏窗口';
-if (!screenshotPack) {
-  $('imageImportFileLabel').hidden = true;
-  $('imageImportCalibrate').hidden = true;
-  $('imageImportStatus').textContent = '可从游戏窗口识别，或选择完整的休整截图。';
-}
 $('imageImportClose').onclick = () => imageImportDialog.close();
 $('imageImportPlace').onclick = () => {
   if (!$('imageImportPlace').disabled && !capturePending) placeRecognizedScreenshot();
@@ -559,7 +572,7 @@ $('imageImportFile').onchange = e => {
 };
 document.addEventListener('paste', event => {
   const file = Array.from(event.clipboardData?.files ?? []).find(item => item.type.startsWith('image/'));
-  if (!file || !imageImportDialog.open) return;
+  if (!screenshotPack || !file || !imageImportDialog.open) return;
   event.preventDefault();
   readScreenshot(file);
 });
@@ -618,14 +631,21 @@ $('imageImportUnit').onclick = e => {
     const [x, y] = focus.split(',').map(Number);
     cells.set(focus, { x, y, id: '', matches: [], elite: null, direction: null });
   } else if ('shotRemove' in button.dataset) cells.delete(focus);
-  else if ('shotOperator' in button.dataset) cell.id = button.dataset.shotOperator;
-  else if ('shotDirection' in button.dataset) cell.direction = Number(button.dataset.shotDirection);
+  else if ('shotOperator' in button.dataset && cell.id !== button.dataset.shotOperator) {
+    Object.assign(cell, { id: button.dataset.shotOperator, direction: null, facing: null });
+  }
+  else if ('shotDirection' in button.dataset) {
+    cell.direction = Number(button.dataset.shotDirection);
+    cell.facing = null;
+  }
   advanceScreenshotReview();
   printScreenshotDraft();
 };
 $('imageImportUnit').onchange = e => {
   const cell = imageImportDraft.cells.get(imageImportDraft.focus);
-  if ('shotManual' in e.target.dataset) cell.id = e.target.value;
+  if ('shotManual' in e.target.dataset && cell.id !== e.target.value) {
+    Object.assign(cell, { id: e.target.value, direction: null, facing: null });
+  }
   if ('shotElite' in e.target.dataset) cell.elite = e.target.value ? e.target.value === 'elite' : null;
   advanceScreenshotReview();
   printScreenshotDraft();
@@ -660,8 +680,8 @@ $('imageImportApply').onclick = () => {
 };
 
 function applyScreenshotLineup(cells, bench) {
-  board = cells.map(({ id, x, y, elite, direction }) => ({
-    ...make(id), x, y, elite, d: direction,
+  board = cells.map(({ id, x, y, elite, direction, facing }) => ({
+    ...make(id), x, y, elite, d: direction, facing,
   }));
   selected = null;
   candidate = null;

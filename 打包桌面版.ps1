@@ -2,7 +2,9 @@ param(
     [ValidatePattern('^[^/\\:]+\.exe$')]
     [string]$OutputName = '卫戍协议战斗叠层计算器.exe',
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$AppVersion = '1.0.3',
+    [string]$AppVersion = '1.0.4',
+    [ValidateSet('Setup','Calculator-Only')]
+    [string]$Edition = 'Calculator-Only',
     [string]$ImageImportData
 )
 
@@ -65,8 +67,9 @@ using System.Reflection;
 [assembly: AssemblyProduct("卫戍协议战斗叠层计算器")]
 [assembly: AssemblyFileVersion("$AppVersion.0")]
 [assembly: AssemblyInformationalVersion("$AppVersion")]
+[assembly: AssemblyConfiguration("$Edition")]
 "@)
-    & $compiler @args /reference:System.Web.Extensions.dll $versionSource (Join-Path $source '桌面程序.cs') (Join-Path $source '游戏截屏.cs') (Join-Path $source '独立识别桥.cs')
+    & $compiler @args /reference:System.Web.Extensions.dll $versionSource (Join-Path $source '桌面程序.cs') (Join-Path $source '游戏截屏.cs') (Join-Path $source '独立识别桥.cs') (Join-Path $source '应用更新.cs')
     if ($LASTEXITCODE -ne 0) { throw '桌面程序编译失败。' }
     Copy-Item -LiteralPath $exe -Destination $output -Force
     Write-Output $output
