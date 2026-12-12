@@ -268,10 +268,10 @@ internal static class Program
                                             search('华法琳')[0]?.name !== '华法琳' ||
                                             search('ff0').length !== 0 ||
                                             search('').length !== catalog.length) return false;
-                                        if ($('allBonds').checked || $('phase').value !== 'round' ||
+                                        if ($('allBonds').checked || $('trialPhase').value !== 'round' ||
                                             $('gainCenter').value !== '1' ||
                                             Object.keys(globalThis.embeddedEquipmentIcons).length !== 70) return false;
-                                        $('phase').value = 'battle';
+                                        $('trialPhase').value = 'battle';
                                         $('allBonds').checked = true;
                                         $('allBonds').dispatchEvent(new Event('change'));
                                         for (const [id,x,y,d] of [['char_332_archet',3,2,0],['char_171_bldsk',2,2,0],['char_1037_amiya3',3,1,1]]) {

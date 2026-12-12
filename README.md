@@ -4,10 +4,17 @@
 
 ## 下载
 
-在 [**v1.0.4 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.4) 选择 Windows x64 版本。
+在 [**v1.0.5 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.5) 选择 Windows x64 版本。
 
-- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.4/GarrisonCalculator-v1.0.4-Setup.exe)
-- **纯计算器版 · 10 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.4/GarrisonCalculator-v1.0.4-Calculator-Only.exe)
+- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.5/GarrisonCalculator-v1.0.5-Setup.exe)
+- **纯计算器版 · 10 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.5/GarrisonCalculator-v1.0.5-Calculator-Only.exe)
+
+## 手动试阵
+
+- 拖动干员时，棋盘下方会预览各盟约的层数变化。把干员库中的干员拖到已有干员的格子即可替换，满员时也能用。场上两名干员可以直接拖动换位。
+- 鼠标移到盟约名称上，可在头像左下角查看每名干员的贡献层数。点击明细中的干员可定位到棋盘。
+- 投资人可以选择关闭、开启或开启（100层）。用顶部按钮切换全回合与仅战斗中。
+- 支持撤销、重做、紧凑模式和深色模式。
 
 ## 一键摆阵和自动朝向
 

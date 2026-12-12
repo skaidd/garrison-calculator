@@ -12,10 +12,10 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  const url=pathToFileURL(path.resolve(__dirname,'../源码/阵容规划器.html')).href;
  await page.goto(url);
  assert.equal(await page.locator('#allBonds').isChecked(),false);
- assert.deepEqual(await page.locator('#phase option').allTextContents(),['仅战斗中','全回合（含休整）']);
- assert.equal(await page.locator('#phase').inputValue(),'round');
+ assert.equal(await page.locator('#phase').count(),0);
+ assert.equal(await page.locator('#trialPhase').getAttribute('value'),'round');
  assert.equal(await page.locator('#roundSetup').count(),0);
- await page.selectOption('#phase','round');
+
 
  async function place(name,x,y,dir){
    await page.fill('#query',name);
@@ -53,9 +53,9 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  assert.equal(await sumStage('迅捷','nextPrep'),0);
  assert.equal(await sumStage('迅捷','operation'),6);
  console.log('PASS 反向只去掉场上铃兰触发，主动策略不受影响');
- await page.selectOption('#phase','battle');
+ await page.click('#trialPhase');
  assert.equal(await card('迅捷').count(),0);
- await page.selectOption('#phase','round');
+ await page.click('#trialPhase');
  const withPurchase=await page.evaluate(()=>calculate({gains:[{id:catalog.find(o=>o.name==='忍冬').id,elite:true}]}).events
    .filter(e=>e.stage==='operation'&&e.pact==='迅捷').reduce((n,e)=>n+e.amount*e.times,0));
  assert.equal(withPurchase,18);
@@ -138,6 +138,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  console.log('PASS 截云按当前调度中心等级结算，装备图像可加载、选择和卸下');
  assert.equal(await page.locator('#imageImportOptions').count(),0);
  await page.locator('[data-gear-slot="0"] summary').click();
+ await page.locator('[data-gear-choice]').first().waitFor();
  assert.equal(await page.locator('[data-gear-choice]').count(),55);
  assert.equal(await page.locator('[data-gear-choice="随身身份牌"],[data-gear-choice="信标"],[data-gear-choice="博士投影"]').count(),0);
  await page.keyboard.press('Escape');

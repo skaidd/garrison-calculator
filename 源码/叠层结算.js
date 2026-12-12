@@ -22,7 +22,7 @@ $('roundInputs').onchange=e=>{
  results();
 };
 function calculate(options={}){
- const mode=options.mode??$('phase').value, stages=orderedRoundEvents(mode);
+ const mode=options.mode??$('trialPhase').value, stages=orderedRoundEvents(mode);
  const round=mode==='round',events=[],notes=new Set(),fields=new Set();
  const assumeActive=options.assumeActive??$('allBonds').checked;
  const investmentMode=options.investmentMode;
@@ -288,15 +288,17 @@ function calculate(options={}){
  return {events,notes,active,fields,levels,people};
 }
 function results(){
- const {events,notes,active,fields,levels,people}=calculate(),open=new Set([...$('results').querySelectorAll('details[open]')].map(d=>d.dataset.name));
+
+ const {events,notes,active,fields,levels,people}=calculate({investmentMode:toolkit.mode(),investmentStart:toolkit.start()}),open=new Set([...$('results').querySelectorAll('details[open]')].map(d=>d.dataset.name));
  const cards=bonds.map(n=>{const rows=events.filter(e=>e.pact===n);return {n,rows,total:rows.reduce((s,e)=>s+e.times*e.amount,0)}}).filter(c=>c.total).sort((a,b)=>b.total-a.total);
+ interaction.update(events);trial.render(cards);toolkit.status();
  const activation=$('allBonds').checked
    ? '沙盘假设：可叠层盟约全开'
    : (active.size?'已激活：'+[...active].join('、'):'尚无已激活盟约');
  const capturedLayers=[...importedAlliances].filter(([name,snapshot])=>snapshot.layers!==null&&snapshot.people===people.get(name))
    .map(([name,snapshot])=>name+' '+snapshot.layers);
  const snapshotLabel=capturedLayers.length?' · 截图起始层数 '+capturedLayers.join('、'):'';
- $('summary').textContent=activation+snapshotLabel+($('phase').value==='round'?' · 全回合为已支持规则估算，含下轮开场':' · 战斗触发按规则估算');
+ $('summary').textContent=activation+snapshotLabel+($('trialPhase').value==='round'?' · 全回合为已支持规则估算，含下轮开场':' · 战斗触发按规则估算');
  $('stateOnly').textContent='不计层状态：'+[...nonStacking].map(n=>n+' '+(levels.get(n)?'生效'+(n==='绝技'?'（'+people.get(n)+'名精锐／'+(levels.get(n)===2?5:2)+'人档）':''):'未生效')).join(' · ');
  $('results').innerHTML=cards.map(({n,rows,total})=>{
  const groups=new Map();
@@ -321,14 +323,14 @@ function results(){
  const phases=Object.keys(stageLabel).map(k=>[k,rows.filter(e=>e.stage===k).reduce((sum,e)=>sum+e.times*e.amount,0)]).filter(([,v])=>v);
  const phaseText=phases.map(([k,v])=>stageLabel[k]+' +'+v).join(' · ');
  const next=phases.find(([k])=>k==='nextPrep')?.[1]??0;
- const split=$('phase').value==='round'?'本轮 +'+(total-next)+' / 下轮开场 +'+next:'';
- return '<details data-name="'+n+'" '+(open.has(n)?'open':'')+'><summary class="card" title="'+esc(GARRISON_ALLIANCES[n].description)+'"><figure>'+orb(n)+'<figcaption>'+n+'</figcaption></figure><div><strong>+'+total+' <small>层</small></strong><p>'+formula+' = '+total+'</p><p class="muted">'+esc(split+(split?' · ':'')+phaseText)+'</p><span class="muted">'+[...groups].map(([w,g])=>esc(name(w))+' +'+g.v).join('　·　')+'</span></div></summary>'+[...groups].map(([w,g])=>'<div class="member"><figure>'+(typeof w==='string'?'':face(profile(w)))+'<figcaption>'+esc(name(w))+'</figcaption></figure><div><span class="chip">'+n+' +'+g.v+'</span><p>'+esc(g.detail.join('；'))+'</p></div></div>').join('')+'</details>';
+ const split=$('trialPhase').value==='round'?'本轮 +'+(total-next)+' / 下轮开场 +'+next:'';
+ return '<details data-name="'+n+'" '+(open.has(n)?'open':'')+'><summary class="card" title="'+esc(GARRISON_ALLIANCES[n].description)+'"><figure>'+orb(n)+'<figcaption>'+n+'</figcaption></figure><div><strong>+'+total+' <small>层</small></strong><p>'+formula+' = '+total+'</p><p class="muted">'+esc(split||phaseText)+'</p><span class="muted">'+[...groups].map(([w,g])=>esc(name(w))+' +'+g.v).join('　·　')+'</span></div></summary>'+[...groups].sort((a,b)=>b[1].v-a[1].v).map(([w,g])=>'<div class="member" '+(w?.key?'data-owner="'+w.key+'" title="点击定位贡献干员"':'')+'><figure>'+(typeof w==='string'?'':face(profile(w)))+'<figcaption>'+esc(name(w))+'</figcaption></figure><div><span class="chip">'+n+' +'+g.v+'</span> <small class="share">'+Math.round(g.v/total*100)+'%</small><div class="portion"><i style="width:'+Math.min(100,100*g.v/total)+'%"></i></div><p>'+g.detail.map(line=>'<span class="sourceLine">'+esc(line)+'</span>').join('')+'</p></div></div>').join('')+'</details>';
  }).join('')||'<p class="empty">'+(board.length?'当前阵容在此阶段没有已确认的叠层贡献。':'部署干员后，在这里查看本回合的盟约增量和来源。')+'</p>';
  $('roundInputs').innerHTML=[...fields].map(key=>{
    const value=roundValues[key];
    if(key==='highest')return '<label>当前层数最多 <select name="highest">'+opt('','选择盟约')+[...active].map(n=>opt(n,n,n===value)).join('')+'</select></label>';
    return '<label>'+esc(roundLabels[key]??(key.startsWith('gainHistory:')?key.slice(12)+' · 先前触发次数':key))+' <input name="'+key+'" type="number" min="0" step="1" value="'+esc(value)+'" placeholder="'+(['benchCount','survivors'].includes(key)||key.startsWith('gainHistory:')?'待填写':'满触发估算')+'"></label>';
  }).join('');
- $('notes').textContent=[...notes].join('；');
+ toolkit.sync();$('notes').textContent=[...notes].join('；');
 }
 refresh();
