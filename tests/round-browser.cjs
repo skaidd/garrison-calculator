@@ -49,7 +49,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  }
  console.log('PASS 御守之力单列，本轮和下轮分别各 +6');
  await page.locator('.tile[data-x="3"][data-y="2"]').click();
- await page.locator('[data-rotate]').click();await page.locator('[data-dir="2"]').click();
+ assert.equal(await page.locator('[data-turn]').count(),4);await page.locator('[data-turn="2"]').click();
  assert.equal(await sumStage('迅捷','nextPrep'),0);
  assert.equal(await sumStage('迅捷','operation'),6);
  console.log('PASS 反向只去掉场上铃兰触发，主动策略不受影响');
@@ -126,6 +126,7 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
  await page.check('[data-elite]');
  await page.selectOption('#gainCenter','6');
  assert.equal(await centerResult(),12);
+ await page.locator('.more-config > summary').click();
  await page.locator('[data-gear-slot="0"] summary').click();
  const hammer=page.locator('[data-gear-choice="维式重锤"]');
  await hammer.locator('img').evaluate(img=>img.decode());

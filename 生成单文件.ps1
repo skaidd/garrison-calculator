@@ -1,4 +1,4 @@
-param([string]$ImageImportData)
+﻿param([string]$ImageImportData)
 
 $ErrorActionPreference = 'Stop'
 $project = Join-Path $PSScriptRoot '源码'
@@ -36,6 +36,14 @@ $html = [regex]::Replace($html, '<script src="([^"]+)"></script>', {
             $equipmentIcons[$icon.BaseName] = Get-ImageDataUri ('assets/equipment/' + $icon.Name)
         }
         $code = 'globalThis.embeddedEquipmentIcons=' + (ConvertTo-Json -InputObject $equipmentIcons -Compress) + ";`n" + $code
+        $bfDir = Join-Path $project 'assets/battlefields'
+        if (Test-Path -LiteralPath $bfDir) {
+            $bfMaps = @{}
+            foreach ($img in Get-ChildItem -LiteralPath $bfDir -Filter '*.webp') {
+                $bfMaps[$img.BaseName] = Get-ImageDataUri ('assets/battlefields/' + $img.Name)
+            }
+            $code = 'globalThis.embeddedBattlefieldMaps=' + (ConvertTo-Json -InputObject $bfMaps -Compress) + ";`n" + $code
+        }
     }
     if ($name -eq '截图识别.js' -and $ImageImportData) {
         $pack = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $ImageImportData).Path)

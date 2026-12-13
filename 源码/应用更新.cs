@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Text;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
@@ -13,7 +14,7 @@ using Microsoft.Web.WebView2.Core;
 internal static class AppUpdate
 {
     private const string Repository = "skaidd/garrison-calculator";
-    private const string CheckCommand = "garrison.update.check:";
+    private const string InstallCommand = "garrison.update.install:";
     private static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
     private sealed class UpdateClient : WebClient
@@ -34,6 +35,8 @@ internal static class AppUpdate
         var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>().InformationalVersion;
         var edition = assembly.GetCustomAttribute<AssemblyConfigurationAttribute>().Configuration;
         bool busy = false;
+        Dictionary<string,object> pendingAsset = null;
+        string pendingTag = null;
         Action<string> report = status =>
         {
             if (!form.IsDisposed)
@@ -46,40 +49,73 @@ internal static class AppUpdate
             try { command = args.TryGetWebMessageAsString(); }
             catch (ArgumentException) { return; }
             if (command == "garrison.update.version") { report(null); return; }
-            if (busy || !command.StartsWith(CheckCommand, StringComparison.Ordinal)) return;
-
+            bool automatic = command == "garrison.update.startup";
+            bool install = pendingAsset != null && command == InstallCommand + pendingTag;
+            if (busy || !(automatic || install || command == "garrison.update.check")) return;
             busy = true;
-            report("正在检查 GitHub 正式版…");
+            report(install ? "正在准备下载…" : "正在检查 GitHub 正式版…");
             string stage = null;
             bool handedOff = false;
             try
             {
                 using (var client = new UpdateClient())
                 {
-                    string proxy = command.Substring(CheckCommand.Length).Trim();
-                    if (proxy.Length > 0)
-                    {
-                        Uri endpoint;
-                        if (proxy.Length > 300 || !Uri.TryCreate(proxy, UriKind.Absolute, out endpoint)
-                            || endpoint.Scheme != Uri.UriSchemeHttp || endpoint.Port < 1 || endpoint.UserInfo.Length != 0
-                            || endpoint.PathAndQuery != "/" || endpoint.Fragment.Length != 0)
-                            throw new InvalidOperationException("请填写 HTTP 代理地址，例如 http://127.0.0.1:7890。");
-                        client.Proxy = new WebProxy(endpoint);
-                    }
                     ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                     client.Headers[HttpRequestHeader.UserAgent] = "GarrisonCalculator/" + version;
-                    client.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
-                    string metadata = await client.DownloadStringTaskAsync("https://api.github.com/repos/" + Repository + "/releases/latest");
-                    if (form.IsDisposed) return;
-                    var release = Json.DeserializeObject(metadata) as Dictionary<string, object>;
-                    var asset = FindUpdate(release, version, edition);
-                    if (asset == null)
+                    var asset = pendingAsset;
+                    if (!install)
                     {
+                        pendingTag = null;
+                        pendingAsset = asset = null;
+                        client.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
+                        string notes = null;
+                        string reason = null;
+                        try
+                        {
+                            var data = await client.DownloadDataTaskAsync("https://api.github.com/repos/" + Repository + "/releases/latest");
+                            var release = ParseRelease(data);
+                            asset = FindUpdate(release, version, edition);
+                            if (release.ContainsKey("body")) notes = release["body"] as string;
+                        }
+                        catch (WebException apiError)
+                        {
+                            if (form.IsDisposed) return;
+                            reason = Describe(apiError);
+                        }
+                        if (reason != null)
+                        {
+                            report(reason + " 正在读取 GitHub 正式版校验清单…");
+                            client.Headers.Remove(HttpRequestHeader.Accept);
+                            try
+                            {
+                                var bytes = await client.DownloadDataTaskAsync("https://github.com/" + Repository + "/releases/latest/download/SHA256SUMS.txt");
+                                asset = FromChecksums(bytes, version, edition);
+                            }
+                            catch (WebException downloadError)
+                            {
+                                throw new InvalidOperationException(reason + " 备用清单也无法获取。" + Describe(downloadError));
+                            }
+                        }
+                        if (form.IsDisposed) return;
+                        if (asset == null)
+                        {
+                            busy = false;
+                            report("当前已是最新正式版。");
+                            return;
+                        }
+                        string tag = ((string)asset["name"]).Split('-')[1];
+                        if (String.IsNullOrWhiteSpace(notes)) notes = await FeedNotes(client, tag);
+                        if (form.IsDisposed) return;
+                        pendingTag = tag;
+                        pendingAsset = asset;
                         busy = false;
-                        report("当前已是最新正式版。");
+                        core.PostWebMessageAsJson(Json.Serialize(new {
+                            type = "garrison.update", version, busy, automatic, tag,
+                            notes = notes == null ? "" : notes.Substring(0, Math.Min(notes.Length, 12000)),
+                            status = "发现新版本 " + tag
+                        }));
                         return;
                     }
-
                     string fileName = (string)asset["name"];
                     string digest = (string)asset["digest"];
                     stage = Path.Combine(Path.GetTempPath(), "GarrisonCalculator-" + Guid.NewGuid().ToString("N"));
@@ -124,7 +160,10 @@ internal static class AppUpdate
             catch (Exception error)
             {
                 busy = false;
-                report(error is InvalidOperationException ? error.Message : "更新失败。请检查代理、网络或安装目录权限后重试。");
+                report(error is WebException ? Describe((WebException)error) :
+                    error is UnauthorizedAccessException ? "无写入权限，请将计算器放在可写目录。" :
+                    error is IOException ? "无法写入更新文件，请检查磁盘空间和目录权限。" :
+                    error is InvalidOperationException ? error.Message : "更新失败，请从 GitHub 正式发布页手动下载。");
             }
             finally
             {
@@ -135,6 +174,82 @@ internal static class AppUpdate
                 }
             }
         };
+    }
+
+    // The feed is for display only. Only validated metadata can select a download.
+    private static async System.Threading.Tasks.Task<string> FeedNotes(UpdateClient client, string tag)
+    {
+        try
+        {
+            var data = await client.DownloadDataTaskAsync("https://github.com/" + Repository + "/releases.atom");
+            var xml = new System.Xml.XmlDocument { XmlResolver = null };
+            using (var stream = new MemoryStream(data))
+            using (var reader = System.Xml.XmlReader.Create(stream, new System.Xml.XmlReaderSettings {
+                DtdProcessing = System.Xml.DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2000000
+            })) xml.Load(reader);
+            foreach (System.Xml.XmlNode entry in xml.GetElementsByTagName("entry"))
+            {
+                var link = entry["link"];
+                if (link == null || link.GetAttribute("href") != "https://github.com/" + Repository + "/releases/tag/" + tag || entry["content"] == null) continue;
+                var html = Regex.Replace(entry["content"].InnerText, @"<li\b[^>]*>", "\n- ");
+                return WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]*>", ""));
+            }
+        }
+        catch (WebException) { }
+        catch (System.Xml.XmlException) { }
+        return "";
+    }
+
+    private static string Describe(WebException e)
+    {
+        var r = e.Response as HttpWebResponse;
+        if (r == null) return e.Status == WebExceptionStatus.Timeout ? "连接超时，请稍后重试。" : "无法连接 GitHub，请检查代理和网络。";
+        int code = (int)r.StatusCode;
+        if (code == 429 || (code == 403 && r.Headers["X-RateLimit-Remaining"] == "0"))
+        {
+            long time;
+            if (long.TryParse(r.Headers["X-RateLimit-Reset"], out time) && time > 0 && time < 253402214400L)
+                return "GitHub 请求限流，预计本地时间 " + DateTimeOffset.FromUnixTimeSeconds(time).ToLocalTime().ToString("MM-dd HH:mm:ss") + " 恢复。";
+            return "GitHub 请求限流，请稍后重试。";
+        }
+        return code == 407 ? "代理需要身份验证。" : "GitHub 请求失败（HTTP " + code + "）。";
+    }
+
+    internal static Dictionary<string, object> ParseRelease(byte[] data)
+    {
+        try
+        {
+            var r = Json.DeserializeObject(new UTF8Encoding(false,true).GetString(data).TrimStart('\uFEFF')) as Dictionary<string,object>;
+            if (r != null && r.ContainsKey("tag_name") && r.ContainsKey("draft") && r.ContainsKey("prerelease")
+                && r.ContainsKey("assets") && r["assets"] is object[]) return r;
+        }
+        catch (ArgumentException) { }
+        catch (InvalidOperationException) { }
+        throw new InvalidOperationException("GitHub 返回的版本数据格式无效，已停止更新。");
+    }
+
+    internal static Dictionary<string,object> FromChecksums(byte[] data, string local, string edition)
+    {
+        string tag = null;
+        var files = new Dictionary<string,object>();
+        foreach (string row in Encoding.UTF8.GetString(data).TrimStart('\uFEFF').Split('\n'))
+        {
+            string line = row.Trim();
+            if (line.Length == 0) continue;
+            var m = Regex.Match(line, @"^([a-fA-F0-9]{64})[ \t]+\*?(GarrisonCalculator-(v[0-9]+\.[0-9]+\.[0-9]+)-(Setup|Calculator-Only)\.exe)\z");
+            if (!m.Success || (tag != null && tag != m.Groups[3].Value) || files.ContainsKey(m.Groups[4].Value))
+                throw new InvalidOperationException("正式版校验清单无效，已停止更新。");
+            tag = m.Groups[3].Value;
+            string name = m.Groups[2].Value;
+            files.Add(m.Groups[4].Value, new Dictionary<string,object> {
+                {"name",name},{"digest","sha256:" + m.Groups[1].Value},
+                {"browser_download_url","https://github.com/" + Repository + "/releases/download/" + tag + "/" + name}
+            });
+        }
+        if (!files.ContainsKey(edition)) throw new InvalidOperationException("清单缺少对应版本，已停止更新。");
+        return FindUpdate(new Dictionary<string,object> {
+            {"tag_name",tag},{"draft",false},{"prerelease",false},{"assets",new object[]{files[edition]}}
+        },local,edition);
     }
 
     internal static Dictionary<string, object> FindUpdate(Dictionary<string, object> release, string localVersion, string edition)
@@ -151,7 +266,8 @@ internal static class AppUpdate
         string url = "https://github.com/" + Repository + "/releases/download/" + tag + "/" + name;
         foreach (var entry in (object[])release["assets"])
         {
-            var asset = (Dictionary<string, object>)entry;
+            var asset = entry as Dictionary<string, object>;
+            if (asset == null || !asset.ContainsKey("name") || !asset.ContainsKey("browser_download_url")) continue;
             object digest;
             if (Equals(asset["name"], name) && Equals(asset["browser_download_url"], url)
                 && asset.TryGetValue("digest", out digest) && digest is string

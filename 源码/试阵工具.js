@@ -4,7 +4,7 @@ const toolkit=(()=>{
  let starred=new Set();
  try{starred=new Set(JSON.parse(localStorage.getItem('trialStars')||'[]'))}catch{}
  function accepts(o){
-  return (!$('starsOnly').checked||starred.has(o.id))&&(!$('fieldOnly').checked||board.some(u=>u.id===o.id))
+  return (!favoritesOnly||starred.has(o.id))&&(!$('fieldOnly').checked||board.some(u=>u.id===o.id))
  }
  function decorate(){
   for(const btn of bag.querySelectorAll('.pick')){
@@ -14,7 +14,7 @@ const toolkit=(()=>{
    const star=document.createElement('button');
    star.className='starOp';star.textContent=starred.has(id)?'★':'☆';
    star.setAttribute('aria-label','收藏'+byId.get(id).name);
-   star.setAttribute('aria-pressed',starred.has(id));star.title='切换常用干员';
+   star.setAttribute('aria-pressed',starred.has(id));star.title='切换收藏';
    star.onclick=e=>{
     e.stopPropagation();if(starred.has(id))starred.delete(id);else starred.add(id);
     try{localStorage.setItem('trialStars',JSON.stringify([...starred]))}catch{}
@@ -26,7 +26,7 @@ const toolkit=(()=>{
   $('activeFilters').innerHTML=[...chosen].map(n=>'<button data-unfilter="'+esc(n)+'">'+esc(n)+' ×</button>').join('');
  }
  $('activeFilters').onclick=e=>{if(e.target.dataset.unfilter){chosen.delete(e.target.dataset.unfilter);pools()}};
- $('starsOnly').onchange=$('fieldOnly').onchange=()=>{pools();bag.scrollTop=0};
+ $('fieldOnly').onchange=()=>{pools();bag.scrollTop=0};
  $('query').addEventListener('input',()=>bag.scrollTop=0);
  function gear(list){
   const box=document.createElement('div');box.className='gearSearch';

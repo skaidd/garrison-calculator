@@ -1,13 +1,19 @@
 # 明日方舟卫戍协议叠层计算器 | Garrison Calculator
 
-《明日方舟》卫戍协议的 Windows 阵容规划与叠层计算工具。可摆放干员、调整朝向、配置技能和装备，并按盟约查看本回合的新增层数及来源。游戏数据沿用规程·序列Ⅰ的 12 月 2 日资料。
+《明日方舟》卫戍协议的阵容规划与叠层计算工具。可摆放干员、调整朝向、配置技能和装备，并按盟约查看本回合的新增层数及来源。游戏数据沿用规程·序列Ⅰ的 12 月 2 日资料。
 
 ## 下载
 
-在 [**v1.0.5 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.5) 选择 Windows x64 版本。
+在 [**v1.0.6 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.6) 选择 Windows x64 或离线网页版。
 
-- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.5/GarrisonCalculator-v1.0.5-Setup.exe)
-- **纯计算器版 · 10 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.5/GarrisonCalculator-v1.0.5-Calculator-Only.exe)
+- **[下载 HTML 离线网页版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Web.html)**。用浏览器打开文件即可手动试阵。需要游戏识别时请下载完整安装版。
+
+- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Setup.exe)
+- **纯计算器版 · 11 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Calculator-Only.exe)
+
+## v1.0.6 更新
+
+新增启动更新提醒与界面动效开关，修正部分干员和整备区的叠层结算。打开「设置 → 界面动效」可关闭动画。
 
 ## 手动试阵
 
@@ -26,7 +32,7 @@
 
 ## 设置与更新
 
-主窗口右上角的「设置」提供检查更新。代理留空时使用 Windows 系统代理，也可以填写本地 HTTP 代理地址。点击「检查更新」后，发现新版会自动下载、验证并安装，再启动新版。v1.0.3 用户需要先手动下载一次新版。
+桌面版启动时会在后台检查 GitHub 正式版。选择「稍后提醒」会在下次启动时再次检查，选择「跳过此版本」后仍可通过「设置」手动检查。点击「立即更新」才会下载、校验、安装并自动重启。v1.0.3 用户需要先手动下载一次新版。
 
 ## 阵容和结算
 

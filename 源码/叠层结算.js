@@ -38,12 +38,12 @@ function calculate(options={}){
  for(const n of bonds){
    const onField=fieldMembers(n), onFieldDistinct=distinct(onField);
    const core=coreBonds.has(n);
-   let count=n==='绝技'?board.filter(u=>effectiveElite(u)).length
+   let count=n==='绝技'?board.filter(u=>effectiveElite(u,'battle')).length
       :['投资人','远见','奇迹'].includes(n)?distinct([...onField,...bench.filter(u=>memberBonds(u).includes(n))])
       :onFieldDistinct+(core&&onFieldDistinct>0&&harmonized?1:0);
    const thresholds=GARRISON_ALLIANCES[n].thresholds;
    if(n==='助力'){
-     const qualified=new Set(onField.map(u=>u.id+':'+Number(effectiveElite(u)))).size;
+     const qualified=new Set(onField.map(u=>u.id+':'+Number(effectiveElite(u,'prepEnd')))).size;
      people.set(n,qualified);
      levels.set(n,count>=thresholds[0]?(qualified>=3?2:1):0);
      continue;
@@ -66,7 +66,7 @@ function calculate(options={}){
  }
  if(investmentMode==='on') active.add('投资人');
  if(investmentMode==='off') active.delete('投资人');
- let stage='operation',investmentDelta=0;
+ let stage='operation',investmentDelta=0,laplandGranted=false;
  const gainCounts=new Map();
  // 同一目标只接收一份普通和一份精锐的同名额外特质。
  function grantedTraits(name){
@@ -83,20 +83,20 @@ function calculate(options={}){
  }
  const warfarinGrants=grantedTraits('华法琳');
  const amiyaGrants=grantedTraits('阿米娅');
- function add(who,ns,times,amount,detail,battleActor=null,ignoreActivation=false){
+ function add(who,ns,times,amount,detail,battleActor=null,ignoreActivation=false,confidence=battleActor?'battle':'fixed'){
  for(const pact of new Set(ns))if(levels.has(pact)&&!nonStacking.has(pact)&&(ignoreActivation||active.has(pact))&&Number.isFinite(times)&&Number.isFinite(amount)&&times>0&&amount>0){
- events.push({pact,who,times,amount,detail,battleActor,stage});
+ events.push({pact,who,times,amount,detail,battleActor,stage,confidence});
  if(pact==='投资人')investmentDelta+=times*amount;
  for(const a of amiyaGrants.get(battleActor)?.values()??[])
- events.push({pact,who:a,times,amount:effectiveElite(a)?2:1,detail:'身前干员每次有效叠层时追加',stage});
+ events.push({pact,who:a,times,amount:effectiveElite(a)?2:1,detail:'身前干员每次有效叠层时追加',confidence,stage});
  }}
  function capFor(actor,cap){
- let flat=0,percent=0;
+ let flat=0,percent=0; // 整数百分比，避免组合增幅产生浮点误进位
  for(const u of board){const n=named(u),k=effectiveElite(u)?2:1;
- if(n==='Mon3tr'&&u!==actor&&Math.max(Math.abs(u.x-actor.x),Math.abs(u.y-actor.y))<=1)percent+=.3*k;
+ if(n==='Mon3tr'&&u!==actor&&Math.max(Math.abs(u.x-actor.x),Math.abs(u.y-actor.y))<=1)percent+=30*k;
  if(n==='薇薇安娜'&&u!==actor&&memberBonds(u).some(n=>memberBonds(actor).includes(n)))flat+=7*k;
- if(n==='凛御银灰'&&(u===actor||front(u)===actor)&&memberBonds(actor).some(n=>['谢拉格','灵巧'].includes(n)))percent+=.75*k;
- }if($('strategy').value==='正直教官'&&command.used&&!command.cool&&command.target===actor.key)flat+=command.round||1;return Math.floor(cap*(1+percent)+flat)}
+ if(n==='凛御银灰'&&(u===actor||front(u)===actor)&&memberBonds(actor).some(n=>['谢拉格','灵巧'].includes(n)))percent+=75*k;
+ }if($('strategy').value==='正直教官'&&command.used&&!command.cool&&command.target===actor.key)flat+=command.round||1;return Math.ceil(cap*(100+percent)/100)+flat}
  function input(key,u,defaultValue){
    fields.add(key);
    const value=(options.values??roundValues)[key]??defaultValue;
@@ -104,10 +104,13 @@ function calculate(options={}){
    return value;
  }
  const namesFor=ids=>(ids||'').split(',').map(id=>bondNames[id]).filter(Boolean);
- const rulesFor=u=>garrisonRules[named(u)]?.[effectiveElite(u)?'elite':'normal']||[];
+ const rulesFor=u=>garrisonRules[named(u)]?.[effectiveElite(u,stage)?'elite':'normal']||[];
  function gainTrait(who,u,detail){
    const rs=rulesFor(u).filter(r=>r[0]==='SERVER_GAIN'&&r[1]!=='SERVER_SELF_SELL_PRICE_FIXED');
-   if(!rs.length)return;
+   if(!rs.length){
+     if(detail.includes('御守之力'))notes.add('御守之力：'+named(u)+'没有可计层的获得时特质');
+     return;
+   }
    const repeatUnknown=active.has('投资人')&&start===null&&investmentDelta<100;
    if(repeatUnknown){
      notes.add('投资人已激活，需填起始层数才能确认触发倍率；相关获得时效果未计入');
@@ -117,7 +120,7 @@ function calculate(options={}){
    for(let i=0;i<repeat;i++)for(const [,effect,num,meta] of rs){
      const label=detail+' → '+named(u)+(repeat>1?'（投资人 '+(i+1)+'/'+repeat+'）':'');
      const targets=namesFor(meta.bond||meta.bond_id);
-     const text=trait(u);
+     const text=trait(u,stage);
      const ignoreActivation=effect==='SERVER_ADD_BOND_CHESS_ALL'||/无需激活盟约/.test(text);
      if(effect==='SERVER_ADD_BOND_CHESS_ALL')add(who,memberBonds(u),1,num.count,label,null,ignoreActivation);
      else if(effect==='SERVER_ADD_BOND')add(who,targets,1,num.count,label,null,ignoreActivation);
@@ -136,19 +139,19 @@ function calculate(options={}){
    }
  }
  const sale=u=>rulesFor(u).find(rule=>rule[1]==='SERVER_SELF_SELL_PRICE_FIXED')?.[2].price
-   ??modeInfo[u.id]?.[effectiveElite(u)?'elite':'normal']?.price??1;
- const side=(u,dir)=>front(u,dir==='back'?-1:1);
- function battleContribution(u,actor,targets,amount,cap,detail){
+   ??modeInfo[u.id]?.[effectiveElite(u,stage)?'elite':'normal']?.price??1;
+ const side=(u,dir)=>front(u,dir==='back'||dir==='behind'?-1:1);
+ function battleContribution(u,actor,targets,amount,cap,detail,kind='battle'){
    const limit=cap===undefined?amount:capFor(actor,cap);
    const remainder=limit%amount;
-   add(u,targets,Math.floor(limit/amount),amount,detail,actor);
-   if(remainder)add(u,targets,1,remainder,detail,actor);
+   add(u,targets,Math.floor(limit/amount),amount,detail,actor,false,kind);
+   if(remainder)add(u,targets,1,remainder,detail,actor,false,kind);
  }
- function applyRule(u,rule,copiedFrom){
+ function applyRule(u,rule,copiedFrom,extra=false){
    const [phase,effect,num,meta]=rule;
    if(stageFor(phase)!==stage)return;
    const own=memberBonds(u), targets=namesFor(meta.bond||meta.bond_id);
-   const detail=copiedFrom?'复制'+named(copiedFrom)+'的休整特质':'休整特质';
+   const detail=extra?'策略 · 苏苏洛「强制休整」 → '+named(u):copiedFrom?'复制'+named(copiedFrom)+'的休整特质':'休整特质';
    if(phase==='IN_BATTLE'){
      if(effect==='ADD_BOND'&&num.bond_add_count&&(num.max_add_count_per_battle||meta.garrison_event_key==='gar_event_battlestart')){
        if(meta.garrison_event_key==='gar_event_useskill'&&combatData[u.id]?.passive?.[u.skill])return;
@@ -158,15 +161,24 @@ function calculate(options={}){
        if(meta.bond_type==='bond_allinrange')ns=back?memberBonds(back):[];
        if(num.bond_add_as_tmp){
          if(ns.some(n=>active.has(n)))notes.add(named(u)+'产生临时层数，固定增量需按转化结果计算');
-       }else battleContribution(u,u,ns,num.bond_add_count,num.max_add_count_per_battle,'战斗特质满触发');
-     }else if(effect==='ADD_BOND'&&(meta.switch_bond_id||meta.give_garrison_id&&named(u)==='荒芜拉普兰德'||num.ex_bond_cnt)){
+       }else battleContribution(u,u,ns,num.bond_add_count,num.max_add_count_per_battle,meta.garrison_event_key==='gar_event_battlestart'?'战斗开始':'战斗特质',meta.garrison_event_key==='gar_event_battlestart'?'fixed':'battle');
+     }else if(effect==='ADD_BOND'&&meta.give_garrison_id&&named(u)==='荒芜拉普兰德'){
+       // 群体赋予只挂一次；叙拉古成员包括变形同构获得该盟约的干员。
+       if(!laplandGranted&&active.has('叙拉古')){
+         laplandGranted=true;
+         notes.add('精锐荒芜拉普兰德：按每名场上叙拉古干员独立估算最大叠层，基础上限各40层');
+         for(const ally of fieldMembers('叙拉古')){
+           battleContribution(ally,ally,['叙拉古'],4,40,'荒芜拉普兰德赋予 · '+named(ally)+'击倒');
+         }
+       }
+     }else if(effect==='ADD_BOND'&&(meta.switch_bond_id||num.ex_bond_cnt)){
        notes.add(named(u)+'的联动需要额外战况');
      }
      return;
    }
    if(effect==='SERVER_ADD_ACTIVATED_BOND_BY_ALIVE_CHAR'){
      const survivors=input('survivors',u);
-     if(survivors!==undefined&&survivors<=board.length)add(u,targets.length?targets:own,1,Math.min(num.max_count??Infinity,survivors*num.count),'战斗结束 · 按输入的存活人数');
+     if(survivors!==undefined&&survivors<=board.length)add(u,targets.length?targets:own,1,Math.min(num.max_count??Infinity,survivors*num.count),'战斗结束 · 按输入的存活人数',null,false,'input');
      else notes.add(named(u)+'的战斗结束效果未计入：需填写不超过场上人数的存活数');
      return;
    }
@@ -176,8 +188,10 @@ function calculate(options={}){
      case 'SERVER_ADD_BOND_CHESS_ALL':ns=own;break;
      case 'SERVER_ADD_BOND_POSITION': {
        const v=side(u,meta.dir);
-       ns=own.concat(v?memberBonds(v):[]);
-       break;
+       // 每个受益者独立结算，只在同一个人的盟约内去重。
+       add(u,own,1,amount,detail+' · 自身');
+       if(v)add(u,memberBonds(v),1,amount,detail+' → '+named(v));
+       return;
      }
      case 'SERVER_ADD_BOND_POSITION_COUNT_SELL_PRICE':{
        for(const v of [u,side(u,meta.dir)].filter(Boolean))add(u,memberBonds(v),1,sale(v)*num.multi,detail+' · '+named(v)+'售价');
@@ -193,19 +207,23 @@ function calculate(options={}){
        amount=num.multi;
        if(meta.add_method==='same_row')count=board.filter(v=>v.y===u.y).length;
        else if(meta.add_method==='same_bond_diff_lv')count=new Set(board.filter(v=>memberBonds(v).includes('维多利亚')).map(v=>profile(v).tier)).size;
-       else if(meta.add_method==='hand_count')count=input('benchCount',u);
+       else if(meta.add_method==='hand_count')count=input('benchCount',u,bench.length||undefined);
        else if(meta.add_method==='round_gain_char'){amount=Math.min(num.max??Infinity,input('gains',u,Number.isFinite(num.max)?Math.ceil(num.max/num.multi):undefined)*num.multi);count=1}
        else return;
        break;
      case 'SERVER_FRONT_SAME_EFFECT_PREP_FIN':{
        const v=front(u);
-       if(v&&named(v)!=='塞雷娅')for(const r of rulesFor(v).filter(r=>r[0]==='SERVER_PREP_FIN'))applyRule(u,r,v);
+       if(v&&named(v)!=='塞雷娅')for(const r of rulesFor(v).filter(r=>r[0]==='SERVER_PREP_FIN'))applyRule(u,r,v,extra);
        return;
      }
      case 'SERVER_ADD_BOND_ACTIVATED_MOST_LAYER':
-       ns=[input('highest',u)];break;
+       const highest=input('highest',u);
+       if(highest&&(!active.has(highest)||nonStacking.has(highest)))notes.add('请重新选择已激活且可叠层的最高盟约');
+       ns=[highest];break;
      case 'SERVER_ADD_BOND_IN_HAND':
-       notes.add(named(u)+'需要整备区阵容');return;
+       if(!bench.length)notes.add(named(u)+'未提供整备区阵容，未计入整备区加层');
+       for(const v of bench)add(u,memberBonds(v),1,num.count,detail+' · 整备区 '+named(v));
+       return;
      case 'SERVER_ADD_BOND_ROUND_COIN_COST':
        amount=Math.min(num.max,Math.floor(input('coins',u,Math.ceil(num.max/num.layer)*num.count)/num.count)*num.layer);break;
      case 'SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT':
@@ -229,17 +247,32 @@ function calculate(options={}){
      }
      default:return;
    }
-   add(u,ns,count,amount,detail);
+   const key=({SERVER_ADD_BOND_ROUND_COIN_COST:'coins',SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT:'refreshes',SERVER_ADD_REFRESH_CNT_MULTIPLIER_BOND_LAYER:'refreshes'})[effect]||
+     (effect==='SERVER_ADD_BOND_METHOD'&&meta.add_method==='round_gain_char'?'gains':null);
+   const kind=key?((options.values??roundValues)[key]==null?'estimate':'input'):'fixed';
+   add(board.includes(u)?u:'整备区 · '+named(u),ns,count,amount,detail,null,false,kind);
  }
  const strat=$('strategy').value,target=board.find(u=>u.key===command.target);
  for(const step of stages){
    stage=step;
+   if(step==='battle'&&strat==='重点监护'){
+     for(const tier of new Set(board.map(u=>profile(u).tier))){
+       const group=board.filter(u=>profile(u).tier===tier);
+       const u=group.length===1?group[0]:group.find(u=>u.key===command.random?.[tier]);
+       if(u)add('策略 · 华法琳',memberBonds(u),1,1+Number(center>=3)+Number(center>=5),'重点监护 → '+named(u));
+       else notes.add('重点监护：请选择 '+tier+' 阶随机目标');
+     }
+   }
    if(step==='operation'){
      const strategyAt=Math.min(gains.length,Math.max(0,Math.floor(Number(options.strategyAt)||0)));
      if(active.has('投资人')&&(gains.length||strat==='御守之力'&&command.used))notes.add('投资人倍率按每个获得事件开始时的层数取值，跨阈值规则待实测');
      for(let i=0;i<=gains.length;i++){
        if(i===strategyAt&&strat==='御守之力'&&command.used){
-         if(target)gainTrait('策略 · 铃兰',target,'御守之力');
+         if(target){
+           const before=events.length,prior=notes.size;
+           gainTrait(target,target,'策略 · 铃兰「御守之力」');
+           if(events.length===before&&notes.size===prior)notes.add('御守之力：'+named(target)+'未产生层数，请检查目标盟约激活条件');
+         }
          else notes.add('御守之力：尚未选择目标，未计入');
        }
        if(i<gains.length){
@@ -251,17 +284,10 @@ function calculate(options={}){
          }
        }
      }
-     if(strat==='重点监护'){
-       for(const tier of new Set(board.map(u=>profile(u).tier))){
-         const group=board.filter(u=>profile(u).tier===tier);
-         const u=group.length===1?group[0]:group.find(u=>u.key===command.random?.[tier]);
-         if(u)add('策略 · 华法琳',memberBonds(u),1,1+Number(center>=3)+Number(center>=5),'重点监护 → '+named(u));
-         else notes.add('重点监护：请选择 '+tier+' 阶随机目标');
-       }
-     }else if(strat==='条文修正'&&command.used){
+     if(strat==='条文修正'&&command.used){
        if(command.round>=4&&!command.cool&&target)add('策略 · 但书',memberBonds(target),1,9,'条文修正 → '+named(target));
        else notes.add('条文修正需要第 4 回合起、冷却结束且已选目标');
-     }else if(strat&&!['御守之力','条文修正','全场聚焦','至纯凝结','正直教官'].includes(strat)){
+     }else if(strat&&!['重点监护','强制休整','御守之力','条文修正','全场聚焦','至纯凝结','正直教官'].includes(strat)){
        const desc=GARRISON_STRATEGIES.find(s=>s.name===strat)?.effect||'';
        if(/层数|叠层|复制体|盟约人数|召唤/.test(desc))notes.add('策略「'+strat+'」的条件效果待核算');
      }
@@ -269,6 +295,25 @@ function calculate(options={}){
    for(const u of board){
      if(step==='prepEnd'&&u.gear.includes('卫戍推荐信'))add(u,memberBonds(u),u.gear.filter(g=>g==='卫戍推荐信').length,1,'装备 · 卫戍推荐信');
      for(const rule of rulesFor(u))applyRule(u,rule);
+   }
+   if(step==='prepEnd'&&strat==='强制休整'&&command.used){
+     const extra=target?rulesFor(target).filter(r=>r[0]==='SERVER_PREP_FIN'):[];
+     if(!target)notes.add('强制休整：尚未选择目标');
+     else if(!extra.length)notes.add('强制休整：'+named(target)+'没有休整期结束时特质');
+     else{
+       const before=events.length;
+       for(const r of extra)applyRule(target,r,null,true);
+       if(events.length===before)notes.add('强制休整：'+named(target)+'未产生额外层数，请检查盟约激活及触发条件');
+     }
+   }
+   if(step==='operation'||step==='prepEnd')for(const u of bench){
+     if(step==='prepEnd'&&named(u)==='镜匠'&&u.elite==null)notes.add('整备区镜匠按普通估算，精锐请填写「镜匠(精锐)」');
+     for(const r of rulesFor(u)){
+       if(!['SERVER_ADD_BOND_ACTIVATED_MOST_LAYER','SERVER_GAIN_BOND_LAYER_BY_REFRESH_CNT','SERVER_ADD_BOND'].includes(r[1])||stageFor(r[0])!==stage)continue;
+       if(!trait(u,stage).includes('整备区也生效'))continue;
+       if(u.elite==null)notes.add('整备区'+named(u)+'未指定精锐状态，按普通估算');
+       applyRule(u,r);
+     }
    }
    if(step==='prepEnd'&&active.has('助力')){
      if(assumeActive&&levels.get('助力')===0)notes.add('全开试算不会虚构助力人数；助力群体加层未计入');
@@ -278,7 +323,7 @@ function calculate(options={}){
      if(combatData[u.id]?.passive?.[u.skill])continue;
      for(const [elite,source] of variants){
        const amount=elite?2:1;
-       battleContribution(source,u,memberBonds(u),amount,7*amount,named(u)+'开启技能（满触发）');
+       battleContribution(source,u,memberBonds(u),amount,7*amount,named(u)+'开启技能');
      }
    }
  }
@@ -299,10 +344,17 @@ function results(){
    .map(([name,snapshot])=>name+' '+snapshot.layers);
  const snapshotLabel=capturedLayers.length?' · 截图起始层数 '+capturedLayers.join('、'):'';
  $('summary').textContent=activation+snapshotLabel+($('trialPhase').value==='round'?' · 全回合为已支持规则估算，含下轮开场':' · 战斗触发按规则估算');
+ if(cards.length)$('summary').textContent+=' · 确定收益按当前设置计算，战斗最大叠层取决于实际触发次数';
  $('stateOnly').textContent='不计层状态：'+[...nonStacking].map(n=>n+' '+(levels.get(n)?'生效'+(n==='绝技'?'（'+people.get(n)+'名精锐／'+(levels.get(n)===2?5:2)+'人档）':''):'未生效')).join(' · ');
  $('results').innerHTML=cards.map(({n,rows,total})=>{
+ const sums={fixed:0,battle:0,input:0,estimate:0};
+ for(const e of rows)sums[e.confidence]+=e.amount*e.times;
+ const confidence='<div class="yieldSplit" title="按当前阵容、激活状态和已选条件计算。战斗最大叠层取决于实际触发次数，未计入的效果见下方提示。">'+
+   '<span>确定收益 +'+sums.fixed+'</span><span>战斗最大叠层 +'+sums.battle+'</span>'+
+   (sums.input?'<span>按输入 +'+sums.input+'</span>':'')+
+   (sums.estimate?'<span>其他最大叠层 +'+sums.estimate+'</span>':'')+'</div>';
  const groups=new Map();
- for(const e of rows){if(!groups.has(e.who))groups.set(e.who,{v:0,detail:[]});const g=groups.get(e.who);g.v+=e.times*e.amount;g.detail.push(stageLabel[e.stage]+' · '+e.detail+'（+'+(e.times*e.amount)+'）')}
+ for(const e of rows){if(!groups.has(e.who))groups.set(e.who,{v:0,detail:[]});const g=groups.get(e.who);g.v+=e.times*e.amount;g.detail.push(({battle:'战斗最大叠层',fixed:'确定收益',input:'按输入',estimate:'其他最大叠层'})[e.confidence]+' · '+stageLabel[e.stage]+' · '+e.detail+'（+'+(e.times*e.amount)+'）')}
  const name=w=>{
    if(typeof w==='string')return w;
    const n=named(w);
@@ -324,12 +376,12 @@ function results(){
  const phaseText=phases.map(([k,v])=>stageLabel[k]+' +'+v).join(' · ');
  const next=phases.find(([k])=>k==='nextPrep')?.[1]??0;
  const split=$('trialPhase').value==='round'?'本轮 +'+(total-next)+' / 下轮开场 +'+next:'';
- return '<details data-name="'+n+'" '+(open.has(n)?'open':'')+'><summary class="card" title="'+esc(GARRISON_ALLIANCES[n].description)+'"><figure>'+orb(n)+'<figcaption>'+n+'</figcaption></figure><div><strong>+'+total+' <small>层</small></strong><p>'+formula+' = '+total+'</p><p class="muted">'+esc(split||phaseText)+'</p><span class="muted">'+[...groups].map(([w,g])=>esc(name(w))+' +'+g.v).join('　·　')+'</span></div></summary>'+[...groups].sort((a,b)=>b[1].v-a[1].v).map(([w,g])=>'<div class="member" '+(w?.key?'data-owner="'+w.key+'" title="点击定位贡献干员"':'')+'><figure>'+(typeof w==='string'?'':face(profile(w)))+'<figcaption>'+esc(name(w))+'</figcaption></figure><div><span class="chip">'+n+' +'+g.v+'</span> <small class="share">'+Math.round(g.v/total*100)+'%</small><div class="portion"><i style="width:'+Math.min(100,100*g.v/total)+'%"></i></div><p>'+g.detail.map(line=>'<span class="sourceLine">'+esc(line)+'</span>').join('')+'</p></div></div>').join('')+'</details>';
+ return '<details data-name="'+n+'" '+(open.has(n)?'open':'')+'><summary class="card" title="'+esc(GARRISON_ALLIANCES[n].description)+'"><figure>'+orb(n)+'<figcaption>'+n+'</figcaption></figure><div><strong>+'+total+' <small>层</small></strong>'+confidence+'<p>'+formula+' = '+total+'</p><p class="muted">'+esc(split||phaseText)+'</p><span class="muted">'+[...groups].map(([w,g])=>esc(name(w))+' +'+g.v).join('　·　')+'</span></div></summary>'+[...groups].sort((a,b)=>b[1].v-a[1].v).map(([w,g])=>'<div class="member" '+(w?.key?'data-owner="'+w.key+'" title="点击定位贡献干员"':'')+'><figure>'+(typeof w==='string'?'':face(profile(w)))+'<figcaption>'+esc(name(w))+'</figcaption></figure><div><span class="chip">'+n+' +'+g.v+'</span> <small class="share">'+Math.round(g.v/total*100)+'%</small><div class="portion"><i style="width:'+Math.min(100,100*g.v/total)+'%"></i></div><p>'+g.detail.map(line=>'<span class="sourceLine">'+esc(line)+'</span>').join('')+'</p></div></div>').join('')+'</details>';
  }).join('')||'<p class="empty">'+(board.length?'当前阵容在此阶段没有已确认的叠层贡献。':'部署干员后，在这里查看本回合的盟约增量和来源。')+'</p>';
  $('roundInputs').innerHTML=[...fields].map(key=>{
-   const value=roundValues[key];
-   if(key==='highest')return '<label>当前层数最多 <select name="highest">'+opt('','选择盟约')+[...active].map(n=>opt(n,n,n===value)).join('')+'</select></label>';
-   return '<label>'+esc(roundLabels[key]??(key.startsWith('gainHistory:')?key.slice(12)+' · 先前触发次数':key))+' <input name="'+key+'" type="number" min="0" step="1" value="'+esc(value)+'" placeholder="'+(['benchCount','survivors'].includes(key)||key.startsWith('gainHistory:')?'待填写':'满触发估算')+'"></label>';
+   const value=roundValues[key]??(key==='benchCount'&&importedBench.length?importedBench.length:undefined);
+   if(key==='highest')return '<label>当前层数最多 <select name="highest">'+opt('','选择盟约')+[...active].filter(n=>!nonStacking.has(n)).map(n=>opt(n,n,n===value)).join('')+'</select></label>';
+   return '<label>'+esc(roundLabels[key]??(key.startsWith('gainHistory:')?key.slice(12)+' · 先前触发次数':key))+' <input name="'+key+'" type="number" min="0" step="1" value="'+esc(value)+'" placeholder="'+(['benchCount','survivors'].includes(key)||key.startsWith('gainHistory:')?'待填写':'最大叠层估算')+'"></label>';
  }).join('');
  toolkit.sync();$('notes').textContent=[...notes].join('；');
 }

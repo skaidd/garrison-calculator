@@ -312,8 +312,7 @@ function printScreenshotDraft() {
   $('imageImportCounts').textContent = positioned ? cells.size + ' 个待导入格 · '
     + [...cells.values()].filter(unit => !unit.id || unit.elite === null || unit.direction === null).length + ' 个待校对'
     + (cells.size > maxBoardUnits ? ' · 请移除疑似误检格，场上最多 '+maxBoardUnits+' 人' : '') : '';
-  $('imageImportMap').textContent = imageImportDraft.map ? '已识别 ' + imageImportDraft.map.name
-    : project ? '棋盘已手动标定' : '';
+  $('imageImportMap').textContent = positioned ? '导入至手选地图 · ' + BattlefieldMaps.get(currentMapId).name + (mapMirrored ? '（镜像）' : '') : '';
   $('imageImportCalibrate').disabled = !imageImportDraft.image;
   $('imageImportOrdinary').disabled = ![...cells.values()].some(unit => unit.id && unit.elite === null);
   $('imageImportPacts').hidden = !imageImportDraft.image && !standalone;
@@ -507,7 +506,7 @@ gameWindow?.addEventListener('message', async event => {
         map: { name: snapshot.mapId ? '游戏地图 · ' + snapshot.mapId : '游戏地图待确认' },
       });
       const uncertainBench = snapshot.bench.some(unit => !unit.id);
-      $('imageImportBench').value = snapshot.bench.filter(unit => unit.id).map(unit => byId.get(unit.id).name).join('、');
+      $('imageImportBench').value = snapshot.bench.filter(unit => unit.id).map(unit => byId.get(unit.id).name+(unit.elite===true?'(精锐)':'')).join('、');
       $('imageImportBenchConfirmed').checked = !uncertainBench;
       $('imageImportBenchStatus').textContent = uncertainBench ? '整备区有待确认干员。' : '整备区已读取，可对照游戏核对。';
       $('imageImportStatus').textContent = snapshot.warnings.join('；') || '已识别站位，朝向可稍后手动校对。';
@@ -669,7 +668,7 @@ $('imageImportPactsList').onchange = e => {
 $('imageImportApply').onclick = () => {
   if ($('imageImportApply').disabled || pending) return;
   const bench = $('imageImportBench').value.trim();
-  const unknown = bench.split(/[，,、\s]+/).filter(name => name && !catalog.some(operator => operator.name === name));
+  const unknown = bench.split(/[，,、\s]+/).filter(name => name && !catalog.some(operator => operator.name === name.replace(/[（(]精锐[）)]$/, '')));
   if (unknown.length) {
     $('imageImportStatus').textContent = '整备区尚有未找到的干员：' + unknown.join('、');
     return;
@@ -680,17 +679,24 @@ $('imageImportApply').onclick = () => {
 };
 
 function applyScreenshotLineup(cells, bench) {
+  // 识别组件返回屏幕从左到右的 7 列，常规战场两侧各有一列边界。
+  // 手动标定及自由棋盘继续使用原坐标，镜像地图也不二次翻转。
+  const offset = imageImportDraft.standalone && currentMapId !== 'free' ? 1 : 0;
   board = cells.map(({ id, x, y, elite, direction, facing }) => ({
-    ...make(id), x, y, elite, d: direction, facing,
+    ...make(id), x: x + offset, y, elite, d: direction, facing,
   }));
+  relocateIllegalUnits();
   selected = null;
   candidate = null;
   drag = null;
   command = {};
   $('strategy').value = '';
   importedBench = bench.split(/[，,、\s]+/).filter(Boolean)
-    .map(name => catalog.find(operator => operator.name === name)).filter(Boolean)
-    .map(operator => ({ id: operator.id, gear: [] }));
+    .map(token => {
+      const name=token.replace(/[（(]精锐[）)]$/, '');
+      const operator=catalog.find(o=>o.name===name);
+      return operator && {id:operator.id, elite:name===token?null:true, gear:[]};
+    }).filter(Boolean);
   $('allBonds').checked = false;
   const investment = imageImportDraft.readings.find(row => row.name === '投资人');
   importedInvestmentStart = investment?.layers ?? null;
@@ -700,8 +706,7 @@ function applyScreenshotLineup(cells, bench) {
   importedAlliances = new Map(imageImportDraft.readings.map(row => [row.name, {
     ...row, people: people.get(row.name),
   }]));
-  importedMapName = (imageImportDraft.map?.name ?? '')
-    + (imageImportDraft.skin ? ' · ' + imageImportDraft.skin.label : '');
+  importedMapName = '';
   refresh();
   if (imageImportDialog.open) imageImportDialog.close();
 }

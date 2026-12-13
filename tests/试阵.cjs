@@ -1,3 +1,4 @@
+// 佩佩上限向上取整 9 × 205% = 18.45 → 19，阿米娅追加19，空弦另加3。
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{let b=await chromium.launch();try{
 let p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];
@@ -9,12 +10,12 @@ for(let [name,x,y,d] of [['华法琳',1,2,0],['佩佩',3,2,0],['凛御银灰',3,
 }
 let card='[data-trial="灵巧"]';
 async function check(n,d){assert.equal(await p.innerText(card+' strong'),String(n));assert.equal(await p.innerText(card+' em'),d)}
-await check(39,'+3');await p.click('#clear');await p.evaluate(()=>window.scrollTo(0,0));
+await check(41,'+3');await p.click('#clear');await p.evaluate(()=>window.scrollTo(0,0));
 await p.screenshot({path:'试阵首屏.png'});
-await p.click('#trialUndo');await check(36,'-3');await p.click('#trialRedo');await check(39,'+3');
-await p.click('#trialPhase');await check(36,'-3');await p.keyboard.press('Control+z');await check(39,'+3');
-await p.keyboard.press('Control+y');await check(36,'-3');await p.click('#trialPhase');
-await p.check('#allBonds');assert.equal(await p.innerText('[data-trial="精准"] strong'),'48');
+await p.click('#trialUndo');await check(38,'-3');await p.click('#trialRedo');await check(41,'+3');
+await p.click('#trialPhase');await check(38,'-3');await p.keyboard.press('Control+z');await check(41,'+3');
+await p.keyboard.press('Control+y');await check(38,'-3');await p.click('#trialPhase');
+await p.check('#allBonds');assert.equal(await p.innerText('[data-trial="精准"] strong'),'51');
 await p.click(card);assert.ok(await p.locator('details[data-name="灵巧"]').evaluate(d=>d.open));
 await p.click('#clearBoard');assert.equal(await p.evaluate(()=>board.length),0);await p.click('#trialUndo');assert.equal(await p.evaluate(()=>board.length),6);
 await p.selectOption('#gainCenter','3');assert.ok(await p.isDisabled('#trialRedo'));await p.click('#trialUndo');assert.equal(await p.inputValue('#gainCenter'),'1');
@@ -25,6 +26,7 @@ for(let width of [900,1093,1366,1920,2560]){
  if(width===1093)await p.screenshot({path:'试阵小窗.png'})
 }
 await p.click('[data-x="2"][data-y="2"]');
+await p.click('.more-config > summary');
 await p.click('[data-gear-slot="0"] summary');
 await p.click('[data-gear-choice="维式重锤"]');
 assert.equal(await p.evaluate(()=>selected.gear[0]),'维式重锤');

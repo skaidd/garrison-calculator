@@ -1,3 +1,4 @@
+// 佩佩上限向上取整 9 × 205% = 18.45 → 19，阿米娅追加19，空弦另加3。
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{const b=await chromium.launch();try{
  const p=await b.newPage({viewport:{width:1366,height:768}}),errors=[];
@@ -14,17 +15,17 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   console.log(await p.innerText('#feedback'))
  }
  await p.fill('#query','空弦');const pick=p.locator('.pick').first();
- await drag(pick,tile(2));assert.match(await p.innerText('#feedback'),/36 → 39/);assert.equal((await state()).length,5);
+ await drag(pick,tile(2));assert.match(await p.innerText('#feedback'),/38 → 41/);assert.equal((await state()).length,5);
  await p.screenshot({path:'试放.png'});await p.mouse.up();await p.click('[data-dir="0"]');await p.click('#clear');
  const initial=await state();
  await p.hover('[data-trial="灵巧"]');assert.equal(await p.locator('.gainTag').count(),3);
  const tags=await p.locator('.gainTag').allTextContents();
- assert.deepEqual(tags,['3','18','18']);
+ assert.deepEqual(tags,['3','19','19']);
  assert.ok(await p.locator('.gainTag').evaluateAll(tags=>tags.every(tag=>{
   const style=getComputedStyle(tag);
   return style.fontSize==='10px'&&style.left==='0px'&&style.bottom==='0px';
  })));
- console.log(tags);assert.equal(tags.reduce((a,v)=>a+Number(v),0),39);
+ console.log(tags);assert.equal(tags.reduce((a,v)=>a+Number(v),0),41);
  assert.ok(await p.isHidden('#feedback'));
  await p.screenshot({path:'紧凑数字.png'});
  await p.mouse.move(1,1);assert.equal(await p.locator('.gainTag').count(),0);
@@ -33,7 +34,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  await p.fill('#query','忍冬');await drag(pick,tile(2));assert.match(await p.innerText('#feedback'),/替换/);await p.mouse.up();
  assert.equal((await state()).length,6);assert.match(await tile(2).getAttribute('aria-label'),/忍冬/);
  await p.click('#trialUndo');assert.deepEqual(await state(),initial);
- await drag(tile(2),tile(3));await p.mouse.up();await p.click('[data-dir="0"]');
+ await drag(tile(2),tile(3));await p.mouse.up();
+ assert.equal(await p.locator('[data-dir]').count(),0);
  assert.match(await tile(2).getAttribute('aria-label'),/佩佩/);assert.match(await tile(3).getAttribute('aria-label'),/空弦/);
  await p.evaluate(()=>{for(let x=0;x<3;x++)board.push(Object.assign(make(catalog[0].id),{x,y:0}));refresh()});
  await drag(pick,tile(3));await p.mouse.up();assert.equal((await state()).length,9);assert.match(await tile(3).getAttribute('aria-label'),/忍冬/);

@@ -1,8 +1,8 @@
-param(
+﻿param(
     [ValidatePattern('^[^/\\:]+\.exe$')]
     [string]$OutputName = '卫戍协议战斗叠层计算器.exe',
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$AppVersion = '1.0.5',
+    [string]$AppVersion = '1.0.6',
     [ValidateSet('Setup','Calculator-Only')]
     [string]$Edition = 'Calculator-Only',
     [string]$ImageImportData
