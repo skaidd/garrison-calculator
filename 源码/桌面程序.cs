@@ -157,7 +157,7 @@ internal static class Program
             Size savedSize = ReadWindowSize(windowSettings, out startMaximized);
             Size normalSize = savedSize;
             bool lastMaximized = startMaximized;
-            bool trackWindow = false;
+            bool trackWindow = false, mini=false;
             form.ClientSize = savedSize;
             form.MinimumSize = new Size(520, 440);
             form.StartPosition = FormStartPosition.CenterScreen;
@@ -171,7 +171,7 @@ internal static class Program
             form.Controls.Add(surface);
             form.ClientSizeChanged += delegate
             {
-                if (!trackWindow || form.WindowState == FormWindowState.Minimized) return;
+                if (mini || !trackWindow || form.WindowState == FormWindowState.Minimized) return;
                 lastMaximized = form.WindowState == FormWindowState.Maximized;
                 if (lastMaximized) return;
                 double scale = Math.Max(1, GetDpiForWindow(form.Handle) / 96.0);
@@ -219,6 +219,44 @@ internal static class Program
                         if (e.IsUserInitiated) OpenLink(e.Uri);
                     };
                     if (!verify) AppUpdate.Attach(form, core, address);
+                    bool pinned = false, wasMax = false;
+                    Rectangle previous = form.Bounds;
+                    Size regularMinimum = form.MinimumSize;
+                    Action<bool> setMini = enable =>
+                    {
+                        if (enable == mini) return;
+                        if (enable)
+                        {
+                            previous = form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds;
+                            wasMax = form.WindowState == FormWindowState.Maximized;
+                            mini = true;
+                            form.WindowState = FormWindowState.Normal;
+                            var area = Screen.FromControl(form).WorkingArea;
+                            double dpi = Math.Max(1, GetDpiForWindow(form.Handle) / 96.0);
+                            form.MinimumSize = new Size((int)(310*dpi),(int)(164*dpi));
+                            form.ClientSize = new Size((int)(370*dpi),Math.Min((int)(460*dpi),area.Height-(int)(58*dpi)));
+                            form.Location = new Point(area.Right-form.Width-12,area.Top+12);
+                        }
+                        else
+                        {
+                            form.WindowState = FormWindowState.Normal;
+                            form.MinimumSize = regularMinimum;
+                            form.Bounds = previous;
+                            if (wasMax) form.WindowState = FormWindowState.Maximized;
+                            mini = false;
+                        }
+                        form.TopMost = mini || pinned;
+                    };
+                    core.WebMessageReceived += delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+                    {
+                        if (e.Source != address) return;
+                        string cmd;
+                        try { cmd=e.TryGetWebMessageAsString(); } catch(ArgumentException){return;}
+                        if(cmd=="window.pin") { pinned=!pinned; form.TopMost=mini||pinned; }
+                        else if(cmd=="window.mini") setMini(!mini);
+                        else return;
+                        core.PostWebMessageAsString("window.state:"+(mini?"1":"0")+(pinned?"1":"0"));
+                    };
                     bool captureInProgress = false;
                     core.WebMessageReceived += async delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e)
                     {
@@ -287,6 +325,10 @@ internal static class Program
                                         form.WindowState = FormWindowState.Normal;
                                         form.ClientSize = new Size(720, 520);
                                         Size resized = normalSize;
+                                        setMini(true);
+                                        if (!form.TopMost || form.ClientSize.Width >= 720 && scale < 1.5) result="false";
+                                        setMini(false);
+                                        if (form.TopMost || form.ClientSize.Width != 720) result="false";
                                         SaveWindowSize(testSettings, normalSize, lastMaximized);
                                         bool storedMaximized;
                                         Size restored = ReadWindowSize(testSettings, out storedMaximized);

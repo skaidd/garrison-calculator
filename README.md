@@ -4,12 +4,19 @@
 
 ## 下载
 
-在 [**v1.0.6 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.6) 选择 Windows x64 或离线网页版。
+在 [**v1.0.7 发布页**](https://github.com/skaidd/garrison-calculator/releases/tag/v1.0.7) 选择 Windows x64 或离线网页版。
 
-- **[下载 HTML 离线网页版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Web.html)**。用浏览器打开文件即可手动试阵。需要游戏识别时请下载完整安装版。
+- **[下载 HTML 离线网页版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.7/GarrisonCalculator-v1.0.7-Web.html)**。用浏览器打开文件即可手动试阵。需要游戏识别时请下载完整安装版。
 
-- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Setup.exe)
-- **纯计算器版 · 11 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.6/GarrisonCalculator-v1.0.6-Calculator-Only.exe)
+- **完整安装版 · 151 MiB**。双击安装，支持识别干员、自动摆阵和转向。仅电脑缺少 WebView2 时需要联网补装。 [下载完整安装版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.7/GarrisonCalculator-v1.0.7-Setup.exe)
+- **纯计算器版 · 11 MiB**。双击运行，适合手动摆阵、查看攻击范围和计算叠层，需要电脑已有 WebView2。 [下载纯计算器版](https://github.com/skaidd/garrison-calculator/releases/download/v1.0.7/GarrisonCalculator-v1.0.7-Calculator-Only.exe)
+
+## v1.0.7 更新
+
+- **置顶小窗**　点击右上角「小窗」即可边玩边查看站位和盟约收益。拖动头像可移位或换位，点击右下角箭头可调整朝向。支持撤回和切换全回合、仅战斗。
+- **收益明细**　悬停顶部盟约可查看收益来源。同名干员按坐标和朝向区分。策略目标离场时会清除失效的选择。
+- **阿米娅叠层修正**　多名阿米娅指向同一目标时，每名独立追加层数。普通每次追加 1 层，精锐每次追加 2 层。
+- **识别与网页**　完整安装版在导入阵容后提示可撤回。离线网页版优化窄屏操作，增加桌面版下载入口。
 
 ## v1.0.6 更新
 

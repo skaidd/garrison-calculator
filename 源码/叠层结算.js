@@ -68,21 +68,21 @@ function calculate(options={}){
  if(investmentMode==='off') active.delete('投资人');
  let stage='operation',investmentDelta=0,laplandGranted=false;
  const gainCounts=new Map();
- // 同一目标只接收一份普通和一份精锐的同名额外特质。
- function grantedTraits(name){
+ // 阿米娅按每名来源独立追加，华法琳仍按普通和精锐各取一份。
+ function grantedTraits(name,stack=false){
    const grants=new Map();
    for(const source of board){
      if(named(source)!==name)continue;
      const target=front(source);
      if(!target)continue;
      if(!grants.has(target))grants.set(target,new Map());
-     const variants=grants.get(target),elite=effectiveElite(source);
-     if(!variants.has(elite))variants.set(elite,source);
+     const variants=grants.get(target),key=stack?source:effectiveElite(source);
+     if(!variants.has(key))variants.set(key,source);
    }
    return grants;
  }
  const warfarinGrants=grantedTraits('华法琳');
- const amiyaGrants=grantedTraits('阿米娅');
+ const amiyaGrants=grantedTraits('阿米娅',true);
  function add(who,ns,times,amount,detail,battleActor=null,ignoreActivation=false,confidence=battleActor?'battle':'fixed'){
  for(const pact of new Set(ns))if(levels.has(pact)&&!nonStacking.has(pact)&&(ignoreActivation||active.has(pact))&&Number.isFinite(times)&&Number.isFinite(amount)&&times>0&&amount>0){
  events.push({pact,who,times,amount,detail,battleActor,stage,confidence});
@@ -357,10 +357,7 @@ function results(){
  for(const e of rows){if(!groups.has(e.who))groups.set(e.who,{v:0,detail:[]});const g=groups.get(e.who);g.v+=e.times*e.amount;g.detail.push(({battle:'战斗最大叠层',fixed:'确定收益',input:'按输入',estimate:'其他最大叠层'})[e.confidence]+' · '+stageLabel[e.stage]+' · '+e.detail+'（+'+(e.times*e.amount)+'）')}
  const name=w=>{
    if(typeof w==='string')return w;
-   const n=named(w);
-   return (n==='华法琳'||n==='阿米娅')&&board.filter(u=>named(u)===n).length>1
-     ?n+'（'+(effectiveElite(w)?'精锐':'普通')+'）'
-     :n;
+   return unitLabel(w);
  };
  const terms=[];
  for(let i=0;i<rows.length;i++){

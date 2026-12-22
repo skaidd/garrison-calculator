@@ -442,6 +442,7 @@ function placeRecognizedScreenshot(automatic = false) {
   const omitted = cells.length - recognized.length;
   const directed = recognized.filter(unit => unit.direction !== null).length;
   showBoardCaptureStatus([
+    '已导入阵容，可撤回。',
     automatic ? '本次识别已自动调整 ' + directed + ' / ' + recognized.length + ' 名干员的朝向。' : '',
     omitted ? '有 ' + omitted + ' 格未能确认干员身份。' : '',
   ].filter(Boolean).join(' '));

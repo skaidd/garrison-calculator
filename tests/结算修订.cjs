@@ -43,6 +43,18 @@ function strat(n='',a,round=6){$('strategy').value=n;command={target:a?.key,used
  }
  check('同阶指定',[u('慕斯'),u('慕斯',3)],'重点监护','battle','维多利亚',1,{values:{gainCenter:1}},true);
  check('未激活',[u('空弦'),u('空弦',3,false,2)],'','nextPrep','精准',0,{assumeActive:false});
+ strat('');
+ for(const [a,b,bonus] of [[false,false,4],[false,true,6],[true,true,8]]){
+   const top={...u('阿米娅',2,a,1),y:1},bottom={...u('阿米娅',2,b,3),y:3};
+   const actor=u('霍尔海雅',2,true);
+   const gains=()=>run([actor,top,bottom]).events.filter(e=>e.pact==='精准'&&e.stage==='battle');
+   const sum=who=>gains().filter(e=>!who||e.who===who).reduce((n,e)=>n+e.times*e.amount,0);
+   if(sum()!==16+bonus||sum(top)!==(a?4:2)||sum(bottom)!==(b?4:2))throw Error('阿米娅同目标叠加 '+sum());
+   checks++;
+   bottom.d=1;
+   if(sum()!==16+(a?4:2)||sum(bottom))throw Error('阿米娅转向');
+   checks++;
+ }
  return checks;
  });
  assert.deepEqual(errors,[]);console.log('PASS 结算修订',checks);

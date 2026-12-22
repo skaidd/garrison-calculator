@@ -475,3 +475,87 @@ section article:first-child{order:0}#library{order:1}section article+article{ord
 #config .turnKeys{display:inline-flex;gap:2px}#config .turnKeys button{padding:0;width:28px;height:30px;font:bold 17px/1 sans-serif}#config .turnKeys button[aria-pressed="true"]{background:#087564;border-color:#087564;color:white}@media(max-width:960px){#config .turnKeys button{width:23px;height:26px}}
 
 #results .yieldSplit{display:flex;gap:4px 16px;flex-wrap:wrap;font-size:14px;line-height:1.5;font-weight:650;font-variant-numeric:tabular-nums;margin:3px 0;color:var(--sub)}#results .yieldSplit span:first-child{color:var(--accent)}#results .yieldSplit span:nth-child(2){color:var(--ink)}
+
+#benefitTip{position:fixed;z-index:1500;pointer-events:none;width:min(310px,94vw);padding:14px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #092a4030;font-size:14px}
+#benefitTip>div{display:flex;justify-content:space-between;gap:4px 10px;padding:4px 0}
+#benefitTip .yieldSplit{flex-wrap:wrap;color:var(--accent);margin:4px 0 6px;border-bottom:1px solid var(--line);font-weight:bold}
+#benefitTip>div>b,.targetNotice{color:var(--accent)}
+#pinWindow svg{display:block;width:16px;height:16px}
+#miniTools,.miniMode .layout,.miniMode .trialActions,.miniMode .trialLabel,.miniMode header>div,.miniMode .header-actions>button:not(#miniWindow),.miniMode footer{display:none!important}
+#miniTools [hidden],.header-actions [hidden]{display:none!important}
+body.miniMode{background:#0d202e;color:#eefaff;overflow:hidden}
+.miniMode main{display:grid;grid-template-rows:32px minmax(0,1fr) 17px;gap:5px;height:100dvh;padding:5px 7px;max-width:none}
+.miniMode header{display:flex;align-items:center;flex-wrap:nowrap;margin:0;gap:5px}
+.miniMode #miniTools{display:flex!important;align-items:center;gap:5px;flex:1;min-width:0}
+.miniMode #miniTools b{display:flex;align-items:center;gap:7px;margin-right:auto;font-size:14px;color:white;white-space:nowrap}
+.miniMode #miniTools b:before{content:"";background:#5ce2cc;width:3px;height:14px;border-radius:2px}
+.miniMode header .header-actions{margin:0;flex:none;width:auto}
+.miniMode header :is(#miniWindow,#miniRead,#miniUndo,#miniPhase){background:#193446;border:1px solid #345063;color:#dbedf8;font:600 12px/1 "Microsoft YaHei",sans-serif;border-radius:5px;height:28px;padding:0 9px;white-space:nowrap}
+.miniMode header #miniRead{background:#68ead1;color:#0d3435;border-color:transparent}
+.miniMode header #miniPhase{color:#83eadb;background:transparent;border-color:transparent;padding:0 4px}
+.miniMode header button:enabled:hover{filter:brightness(1.25);outline:1px solid #74e2cf}
+.miniMode #miniStatus{position:fixed;bottom:5px;left:9px;right:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a7c3d3;font:12px/17px "Microsoft YaHei",sans-serif}
+.miniMode #trialBar{display:block;position:static;overflow:hidden;margin:0;padding:0;box-shadow:none;border:0;background:transparent;border-radius:0}
+.miniMode #trialList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,131px),1fr));grid-auto-rows:minmax(36px,1fr);align-items:stretch;gap:5px;overflow:auto;min-height:0;height:100%;scrollbar-width:thin}
+.miniMode #trialList button{pointer-events:none;background:linear-gradient(110deg,#1e4056,#183346);border:1px solid #2b4c60;border-radius:6px;padding:0 7px;gap:5px;min-width:0}
+.miniMode #trialList button>span:not(.orb){display:grid;flex:1;align-items:center;grid-template-columns:1fr auto auto;gap:0;min-width:0}
+.miniMode #trialList button small{display:none}
+.miniMode #trialList button b{font-size:13px;font-weight:550;color:#d3e6f3}
+.miniMode #trialList button strong{font-size:22px;color:white;margin:0;letter-spacing:0}
+.miniMode #trialList button em{font-size:12px;background:none;padding:0;margin:0 0 0 5px;color:#63efbc}
+.miniMode #trialList button em.down{color:#ff9e91}
+.miniMode #trialList .orb{display:grid;width:24px;height:24px}
+.miniMode .trialEmpty{grid-column:1/-1;display:grid;place-items:center;white-space:normal;text-align:center;font-size:13px;color:#aec8d8;background:#152f40;border-radius:6px}
+@container miniList (max-width:164px){
+ .miniMode #trialList button>span:not(.orb){grid-template-columns:1fr auto}
+ .miniMode #trialList button strong{grid-column:2;grid-row:1/3;font-size:22px}
+ .miniMode #trialList button em{grid-column:1;margin:0;line-height:13px}
+ .miniMode #trialList button b{font-size:13px;line-height:17px}
+}
+.miniMode #trialList button{container:miniList / inline-size}
+@media(max-width:352px){
+ .miniMode header :is(#miniWindow,#miniRead,#miniUndo){padding:0 6px}
+ .miniMode #trialList button{padding:0 5px;gap:4px}
+ .miniMode #trialList button b{font-size:12px}
+ .miniMode #trialList .orb{width:20px;height:20px}
+}
+
+#smallFormation{display:none}
+.miniMode main{grid-template-rows:32px auto minmax(0,1fr) 17px;gap:6px}
+.miniMode #smallFormation{display:block;padding:6px 9px 9px 5px;background:#132d3e;border:1px solid #274557;border-radius:7px}
+#smallFormation>div:first-child{display:flex;justify-content:space-between;align-items:center;padding-left:5px;font-size:12px;color:#a7c3d3}
+#smallFormation>div:first-child b{color:#eefaff;font-size:13px}
+.smallGrid{display:grid;grid-template-columns:14px repeat(var(--cols),minmax(0,1fr));grid-template-rows:15px repeat(var(--rows),minmax(0,1fr));gap:3px;height:clamp(112px,calc(100dvh - 237px),calc((100vw - 38px) / var(--cols) * var(--rows) + 20px))}
+.smallGrid i,.smallGrid .sq{display:grid;place-items:center;font:11px "Segoe UI",sans-serif;color:#8cabbf}
+.smallGrid .sq{position:relative;background:#1d3d51;overflow:hidden;border-radius:4px;border:1px solid #2b4c60}
+.smallGrid .high{background:#254e6b;color:#b8dfff}
+.smallGrid .void{background:transparent;border-color:transparent}
+.smallGrid .obstacle{background:repeating-linear-gradient(135deg,#152a38 0 4px,#243e50 4px 7px)}
+.smallGrid .spawn{color:#ff9d91}.smallGrid .goal{color:#8acaff}.smallGrid .special{color:#6be6c9}
+.smallGrid .occupied{border-color:#73c5bb;background:#d2e3ef}
+.smallGrid .occupied img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%}
+.smallGrid em,.smallGrid .rank{position:absolute;right:0;bottom:0;color:white;background:#0a273bf5;font:700 14px/15px "Segoe UI",sans-serif;text-align:center;width:15px;border-radius:4px 0 0}
+.smallGrid .rank{inset:0 auto auto 0;background:#ffd075;color:#382810;font:700 10px/12px sans-serif;width:12px;border-radius:0 0 4px}
+.miniMode #trialList{align-content:start;grid-auto-rows:38px;gap:4px}
+.miniMode #trialList button:only-child{container:none}
+.miniMode #trialList button:only-child span:not(.orb){display:flex;align-items:center;gap:7px}
+.miniMode #trialList button:only-child small:not(.previous){display:block;font-size:11px;margin-right:auto;order:1}
+.miniMode #trialList button:only-child strong{order:2}
+.miniMode #trialList button:only-child em{order:3}
+@media(max-height:329px){
+ .miniMode main{grid-template-rows:32px minmax(0,1fr) 17px}
+ .miniMode #smallFormation{display:none}
+ .miniMode #trialList{grid-auto-rows:clamp(36px,20vh,44px)}
+}
+
+.smallGrid .occupied{cursor:grab;touch-action:none;user-select:none}
+.smallGrid .occupied.lifting{opacity:.38}
+.smallGrid .sq.allowed{border-color:#62f2d7;box-shadow:inset 0 0 0 2px #62f2d7,0 0 0 1px #62f2d7;background:#21645e}
+.smallGrid .sq.blocked{border-color:#ff8378;background:#763940;outline:1px solid #ff8378}
+.smallGrid button.smallTurn{position:absolute;right:0;bottom:0;padding:0;border:0;background:#09283df5;color:#efffff;font:700 16px/18px "Segoe UI",sans-serif;width:min(18px,46%);height:min(18px,46%);display:grid;place-items:center;line-height:1;min-width:0;min-height:0;border-radius:5px 0 0;cursor:pointer}
+#smallGhost{position:fixed;z-index:1001;top:-21px;left:-21px;width:42px;height:42px;background:#e5f7ff;border:2px solid #61ead2;border-radius:6px;overflow:hidden;pointer-events:none;box-shadow:0 5px 14px #0007}
+#smallGhost img{width:100%;height:100%;object-fit:cover}
+#smallDirections{position:fixed;z-index:1000;display:flex;gap:3px;padding:4px;border:1px solid #4f8194;border-radius:8px;background:#0d2434;box-shadow:0 5px 18px #0007}
+#smallDirections button{background:#213f52;border:0;border-radius:4px;color:white;font:700 19px/30px "Segoe UI",sans-serif;padding:0;width:32px;height:30px}
+#smallDirections button[aria-pressed=true]{color:#73edda;outline:1px solid #73edda}
+#smallDirections button:hover,.smallGrid button.smallTurn:hover{background:#67e6ce;color:#0b2636}

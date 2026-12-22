@@ -31,7 +31,8 @@ function trait(u,phase){
  const o=profile(u);
  const text=(effectiveElite(u,phase)?o.elite?.text:null)||o.ordinary.text;
  if(!phase&&effectiveElite(u)&&!effectiveElite(u,'prepEnd'))return '休整：'+o.ordinary.text+' ｜ 本场战斗临时精锐：'+text;
- if(o.name==='阿米娅'||o.name==='华法琳')return text+' 同一目标的普通与精锐特质各生效一份。';
+ if(o.name==='阿米娅')return text+' 多名阿米娅可对同一目标叠加，普通每次追加 1 层，精锐每次追加 2 层。';
+ if(o.name==='华法琳')return text+' 同一目标的普通与精锐特质各生效一份。';
  return text;
 }
 let favoritesOnly=false;
@@ -130,6 +131,7 @@ $('config').addEventListener('keydown',e=>{
  if(picker&&e.key==='Escape'){e.preventDefault();picker.open=false;picker.querySelector('summary').focus()}
 });
 function config(){
+ $('miniWindow').disabled=!!pending;
  const u=pending?.unit||selected;
  $('hint').textContent=pending?'向外拖选朝向，松手确认':candidate?'请选择部署地块':board.some(unit=>unit.d===null)?'点右下角箭头调整朝向':'库内拖入可替换 · 点箭头调整朝向';
  const locks=['library','strategyPicker','command'];for(const id of locks)$(id).inert=!!pending;
@@ -192,8 +194,8 @@ function planMove(src,tile,preview=false){
  const units=board.filter(u=>u!==src&&u!==replaced).map(u=>u===occupant?{...u,x:src.x,y:src.y,facing:null}:u).concat(unit);
  const nextCommand=structuredClone(command);
  if(replaced){
-  if(nextCommand.target===occupant.key){nextCommand.target=null;nextCommand.used=false}
-  for(const k in nextCommand.random)if(nextCommand.random[k]===occupant.key)delete nextCommand.random[k];
+  if(nextCommand.target===occupant.key){nextCommand.target=null;nextCommand.used=false;nextCommand.reselect=true}
+  for(const k in nextCommand.random)if(nextCommand.random[k]===occupant.key){delete nextCommand.random[k];nextCommand.reselect=true};
  }
  return {units,unit,replaced,swap,nextCommand,isNew:!existing};
 }
@@ -290,6 +292,19 @@ $('strategyOptions').onclick=e=>{
  $('strategySelected').focus({preventScroll:true});
 };
 $('strategy').onchange=()=>{command={used:false,round:1,target:null,tile:''};refresh()};
+function unitLabel(u,withCell=true){
+ const n=named(u);
+ if(!board.some(v=>v.id===u.id&&v.key!==u.key))return n;
+ const cell=String.fromCharCode(65+u.x)+(u.y+1);
+ return (withCell?cell+' ':'')+n+' '+(arrows[u.d]||'？')+' · '+(u.elite==null?'待确认':u.elite?'精锐':'普通');
+}
+function validateTargets(){
+ const exists=k=>board.some(u=>u.key===k);
+ if(command.target&&!exists(command.target)){
+  command.target=null;command.tile='';command.used=false;command.reselect=true;
+ }
+ for(const t in command.random)if(!exists(command.random[t])){delete command.random[t];command.reselect=true}
+}
 function strategyUI(){
  const s=strategiesByName.get($('strategy').value);
  $('strategySelected').innerHTML=strategyPortrait(s)+'<span><b>'+esc(s?.characterName||'选择策略')+'</b>'+(s?'<small>'+esc(s.name)+' · 初始生命值 '+s.initialLife+'</small>':'')+'</span>';
@@ -297,13 +312,17 @@ function strategyUI(){
  if(!s){$('command').innerHTML='';return}
  if(s.name==='重点监护'){
  const tiers=[...new Set(board.map(u=>profile(u).tier))];
- $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+tiers.map(t=>'<label>'+t+'阶目标<select data-random="'+t+'">'+opt('','选择目标')+board.filter(u=>profile(u).tier===t).map(u=>opt(u.key,named(u),command.random?.[t]===u.key)).join('')+'</select></label>').join('')+'</div>';return
+ $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+tiers.map(t=>'<label>'+t+'阶目标<select data-random="'+t+'">'+opt('','选择目标')+board.filter(u=>profile(u).tier===t).map(u=>opt(u.key,unitLabel(u),command.random?.[t]===u.key)).join('')+'</select></label>').join('')+'</div>';return
  }
  const active=s.active,tile=s.targetType==='MAP_TILE',unit=s.targetType==='COMMON_CHESS';
- $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+(active?'<label><input id="used" type="checkbox" '+(command.used?'checked':'')+'>本回合已使用</label>':'')+(['条文修正','正直教官'].includes(s.name)?'<label>回合 <input id="roundNo" type="number" min="1" value="'+(command.round||1)+'"></label><label><input id="cool" type="checkbox" '+(command.cool?'checked':'')+'>冷却中</label>':'')+(active&&command.used&&(tile||unit)?'<select aria-label="指令目标" id="target">'+opt('','选择目标')+(tile?Array.from(boardEl.querySelectorAll('.tile:not(:disabled)'),t=>{const n=String.fromCharCode(65+(+t.dataset.x))+(+t.dataset.y+1);return opt(n,n,command.tile===n)}):board.map(u=>opt(u.key,named(u),command.target===u.key))).join('')+'</select>':'')+'</div>';
+ $('command').innerHTML='<p>'+esc(s.effect)+'</p><div class="controls">'+(active?'<label><input id="used" type="checkbox" '+(command.used?'checked':'')+'>本回合已使用</label>':'')+(['条文修正','正直教官'].includes(s.name)?'<label>回合 <input id="roundNo" type="number" min="1" value="'+(command.round||1)+'"></label><label><input id="cool" type="checkbox" '+(command.cool?'checked':'')+'>冷却中</label>':'')+(active&&command.used&&(tile||unit)?'<select aria-label="指令目标" id="target">'+opt('','选择目标')+(tile?Array.from(boardEl.querySelectorAll('.tile:not(:disabled)'),t=>{const n=String.fromCharCode(65+(+t.dataset.x))+(+t.dataset.y+1);return opt(n,n,command.tile===n)}):board.map(u=>opt(u.key,unitLabel(u),command.target===u.key))).join('')+'</select>':'')+'</div>';
 }
-$('command').onchange=e=>{const t=e.target;if(t.dataset.random){command.random??={};command.random[t.dataset.random]=+t.value}if(t.id==='used')command.used=t.checked;if(t.id==='cool')command.cool=t.checked;if(t.id==='roundNo')command.round=Math.max(1,+t.value);if(t.id==='target'){command.target=+t.value;command.tile=t.value}refresh()};
-function refresh(){grid();config();pools();strategyUI();results()}
+$('command').onchange=e=>{const t=e.target;if(t.dataset.random){command.random??={};command.random[t.dataset.random]=+t.value}if(t.id==='used')command.used=t.checked;if(t.id==='cool')command.cool=t.checked;if(t.id==='roundNo')command.round=Math.max(1,+t.value);if((t.dataset.random||t.id==='target')&&t.value)delete command.reselect;if(t.id==='target'){command.target=+t.value;command.tile=t.value}refresh()};
+function refresh(){
+ validateTargets();grid();config();pools();strategyUI();
+ if(command.reselect&&$('strategy').value)$('command').insertAdjacentHTML('afterbegin','<p class="targetNotice" role="status">原目标已离场，请重新选择策略目标。</p>');
+ results()
+}
 $('clearBoard').onclick=()=>{
  if(!board.length||pending)return;
  board=[];
@@ -318,7 +337,7 @@ $('clearBoard').onclick=()=>{
    command.target=null;
    command.used=false;
  }
- delete command.random;
+ delete command.random;delete command.reselect;
  refresh();
 };
 
